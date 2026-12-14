@@ -17,6 +17,7 @@ namespace ColonyCommands {
 		IOnPlayerClicked,
 		IOnTryChangeBlock,
 		IOnNPCHit,
+		IOnNPCDied2,
 		IOnPlayerConnectedEarly,
 		IOnPlayerConnectedLate,
 		IOnPlayerMoved2,
@@ -31,6 +32,7 @@ namespace ColonyCommands {
 		public void OnPlayerHit(Players.Player player, ModLoader.OnHitData hit)
 		{
 			RtpChatCommand.OnPlayerHit(player, hit);
+			AntiGrief.OnPlayerHit(player, hit);
 		}
 
 
@@ -93,6 +95,8 @@ namespace ColonyCommands {
 			EconomyManager.OnUpdate();
 			RoleTestManager.OnUpdate();
 			BccAudio.OnUpdate();
+			ColonistRespawn.Update();
+			NameTags.Update();
 
 		}
 
@@ -148,18 +152,26 @@ namespace ColonyCommands {
 			RoleIndex.CleanDuplicates(player);
 			PermissionGroupsGuard.OnPlayerConnectedLate(player);
 			BccAudio.OnPlayerConnectedLate(player);
+			NameTags.OnPlayerConnectedLate(player);
 		}
 
 
 		public void OnPlayerMoved2(Players.Player player, Vector3 oldStandingPosition, Vector3 oldCameraPosition)
 		{
 			JailManager.OnPlayerMoved(player, player.PositionStanding);
+			NameTags.OnPlayerMoved(player);
 		}
 
 
 		public void OnNPCHit(NPC.NPCBase npc, ModLoader.OnHitData data)
 		{
 			AntiGrief.OnNPCHit(npc, data);
+		}
+
+
+		public void OnNPCDied2(NPC.NPCBase npc, Shared.Notifications.NPCDeath.EReason reason)
+		{
+			ColonistRespawn.OnNPCDied(npc);
 		}
 
 
@@ -178,7 +190,9 @@ namespace ColonyCommands {
 			JailManager.OnPlayerDisconnected(player);
 			UiManager.OnPlayerDisconnected(player);
 			ProtectionNotices.OnPlayerDisconnected(player);
+			AntiGrief.OnPlayerDisconnected(player);
 			BccAudio.OnPlayerDisconnected(player);
+			NameTags.OnPlayerDisconnected(player);
 		}
 
 

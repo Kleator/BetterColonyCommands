@@ -363,7 +363,7 @@ namespace ColonyCommands
 			}
 			// jail-config.json
 			try {
-				string jailPath = Path.Combine(WorldDir, "jail-config.json");
+				string jailPath = BccPaths.ConfigFile("jail-config.json");
 				if (File.Exists(jailPath)) {
 					JObject jail = JObject.Parse(File.ReadAllText(jailPath));
 					bool changed = false;

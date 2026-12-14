@@ -41,7 +41,7 @@ namespace ColonyCommands
 		static bool loadFailed;
 		static DateTime nextTick = DateTime.MinValue;
 
-		static string FilePath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, "bcc-roletests.json");
+		static string FilePath => BccPaths.ConfigFile("bcc-roletests.json");
 
 		// ------------------------------------------------------------------ state
 

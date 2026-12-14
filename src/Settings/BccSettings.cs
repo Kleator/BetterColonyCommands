@@ -7,7 +7,7 @@ using Pipliz;
 
 namespace ColonyCommands
 {
-	// gamedata/savegames/<world>/bcc-settings.json - every setting introduced with 1.1.0.
+	// gamedata/savegames/<world>/modconfigs/bcc-settings.json - every setting introduced with 1.1.0.
 	// [Description] texts are shown in the admin configuration window.
 	public class BccSettings
 	{
@@ -57,7 +57,7 @@ namespace ColonyCommands
 			[Description("Keeps a backup of the permission groups (roles). If a game update resets permissiongroups.json, the last state is put back automatically as the world's own permissiongroups.json and the permissions are reloaded.")]
 			public bool RestoreGroupsAfterGameUpdate = true;
 
-			[Description("How many earlier versions of permissiongroups.json are kept in the world folder (bcc-permission-backups).")]
+			[Description("How many earlier versions of permissiongroups.json are kept in the world's modconfigs/bcc-permission-backups.")]
 			public int KeepBackups = 10;
 		}
 
@@ -184,7 +184,7 @@ namespace ColonyCommands
 		public const string FILE_NAME = "bcc-settings.json";
 		public static BccSettings Settings = new BccSettings();
 
-		static string FilePath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, FILE_NAME);
+		static string FilePath => BccPaths.ConfigFile(FILE_NAME);
 
 		public static void Load()
 		{

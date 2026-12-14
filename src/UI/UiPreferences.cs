@@ -11,7 +11,7 @@ namespace ColonyCommands
 	//  1. server: Ui.Enabled = false or command in Ui.ExcludedCommands -> never a window (always wins)
 	//  2. player: windows switched off, or command excluded via /bcui or the settings window -> chat
 	//  3. otherwise: window for the commands in Ui.WindowCommands (and the native UI commands)
-	// Stored in gamedata/savegames/<world>/bcc-playersettings.json.
+	// Stored in gamedata/savegames/<world>/modconfigs/bcc-playersettings.json.
 	public static class UiPreferences
 	{
 		public const string FILE_NAME = "bcc-playersettings.json";
@@ -28,7 +28,7 @@ namespace ColonyCommands
 		}
 
 		static Dictionary<string, PlayerUiSettings> players = new Dictionary<string, PlayerUiSettings>();
-		static string FilePath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, FILE_NAME);
+		static string FilePath => BccPaths.ConfigFile(FILE_NAME);
 
 		public static void Load()
 		{

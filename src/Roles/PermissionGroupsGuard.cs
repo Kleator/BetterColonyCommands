@@ -14,13 +14,13 @@ namespace ColonyCommands
 	//
 	// The game reads the world's own permissiongroups.json if there is one, otherwise
 	// gamedata/settings/permissiongroups.json - and depending on the server setup a game update puts the
-	// game's default file back there. Better Colony Commands keeps a copy of the last state in the world
-	// folder (bcc-permissiongroups-backup.json, game updates never touch savegames), together with the game
+	// game's default file back there. Better Colony Commands keeps a copy of the last state in the world's
+	// modconfigs/ (bcc-permissiongroups-backup.json, game updates never touch savegames), together with the game
 	// version it belongs to. At every start:
 	//  - same content as the backup        -> nothing to do (a new game version is noted)
 	//  - other content, game version changed -> reset by the update: the backup is written as the world's
 	//    own permissiongroups.json (wins over the settings file from now on), the game's permissions are
-	//    reloaded, the reset file is kept in bcc-permission-backups, admins are told when they join
+	//    reloaded, the reset file is kept in modconfigs/bcc-permission-backups, admins are told when they join
 	//  - other content, same game version  -> changed on purpose: becomes the new backup (old one archived)
 	// The backup is also renewed after every change in the role editor and at autosave if the file changed.
 	public static class PermissionGroupsGuard
@@ -44,8 +44,8 @@ namespace ColonyCommands
 		static string WorldDir => Path.Combine("gamedata", "savegames", ServerManager.WorldName);
 		static string WorldGroupsPath => Path.Combine(WorldDir, "permissiongroups.json");
 		static string SettingsGroupsPath => Path.Combine("gamedata", "settings", "permissiongroups.json");
-		static string BackupPath => Path.Combine(WorldDir, "bcc-permissiongroups-backup.json");
-		static string HistoryDir => Path.Combine(WorldDir, "bcc-permission-backups");
+		static string BackupPath => BccPaths.ConfigFile("bcc-permissiongroups-backup.json");
+		static string HistoryDir => Path.Combine(BccPaths.ConfigFolder, "bcc-permission-backups");
 		static string ActivePath => File.Exists(WorldGroupsPath) ? WorldGroupsPath : SettingsGroupsPath;
 
 		static BccSettings.PermissionBackupSettings Cfg => BccSettingsManager.Settings.Permissions ?? (BccSettingsManager.Settings.Permissions = new BccSettings.PermissionBackupSettings());
@@ -265,7 +265,7 @@ namespace ColonyCommands
 
 		static void WriteBackup(Backup b)
 		{
-			Directory.CreateDirectory(WorldDir);
+			Directory.CreateDirectory(Path.GetDirectoryName(BackupPath));
 			string tmp = BackupPath + ".tmp";
 			File.WriteAllText(tmp, JsonConvert.SerializeObject(b, Formatting.Indented));
 			if (File.Exists(BackupPath)) {

@@ -20,7 +20,7 @@ namespace ColonyCommands
 			public double Hours;
 		}
 
-		static string PytoniaPath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, "pytonia-automation.json");
+		static string PytoniaPath => BccPaths.ForeignFile("pytonia-automation.json");
 
 		// Time based roles are a Pytonia Automation feature: live data while it is loaded, otherwise
 		// nothing (also not from an old pytonia-automation.json - the roles wouldn't be granted anyway).

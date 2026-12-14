@@ -1,5 +1,7 @@
 {
 	"Format": "{name}{rolename:top}{rp}: {message}",
+	"NameTags": true,
+	"NameTagFormat": "{rolename:top} {name} {rp}",
 	"Groups": {
 		"god": {
 			"prefix" : "[God]",

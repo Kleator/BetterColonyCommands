@@ -14,7 +14,7 @@ namespace ColonyCommands {
 		private static Dictionary<Players.Player, bool> Roleplayers = new Dictionary<Players.Player, bool>();
 		private static Dictionary<Players.Player, RoleplayRecord> BannedPlayers = new Dictionary<Players.Player, RoleplayRecord>();
 		private static string ConfigFilePath { get {
-			return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, CONFIG_FILE)); }
+			return BccPaths.ConfigFile(CONFIG_FILE); }
 		}
 
 

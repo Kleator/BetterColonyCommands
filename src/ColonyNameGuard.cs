@@ -21,7 +21,7 @@ namespace ColonyCommands
 		const string CONFIG_FILE = "blacklistedwords.json";
 		static string ConfigFilePath {
 			get {
-				return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, CONFIG_FILE));
+				return BccPaths.ConfigFile(CONFIG_FILE);
 			}
 		}
 

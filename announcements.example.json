@@ -7,7 +7,7 @@
 			"enabled" : true
 		},
 		{
-			"text" : "Copy this file into the world savegame directory. Remove the .example part",
+			"text" : "Copy this file into the world's modconfigs folder (gamedata/savegames/<world>/modconfigs/). Remove the .example part",
 			"enabled" : false
 		}
 	]

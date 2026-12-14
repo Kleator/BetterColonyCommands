@@ -24,7 +24,8 @@ namespace ColonyCommands
 		public static bool IsInstalled => configManagerType != null;
 		public static bool IsReady => IsInstalled && PytoniaEconomyBridge.CheckReady();
 
-		public static string DiskFilePath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, "pytonia-automation.json");
+		// Pytonia Automation's own file: modconfigs/ once that mod moved it there, otherwise the world folder
+		public static string DiskFilePath => BccPaths.ForeignFile("pytonia-automation.json");
 
 		public static void Detect(List<ModLoader.ModDescription> mods)
 		{

@@ -2,14 +2,15 @@
 {
 	"name" : "Better Colony Commands",
 	"description" : "Anti-grief protection, admin and player commands, windows (UI) for all commands, economy, audio sources and an API for other mods.",
-	"version" : "1.2.0",
+	"version" : "1.3.0",
 	"author" : "Kleator (originally Adrenalynn, Xell)",
 	"homepage" : "https://github.com/Kleator/BetterColonyCommands",
 	"previewimage" : "preview.png",
 	"longdescription" : [
 		"Anti-grief protection for spawn, banners and custom areas, jail, war, roleplay, announcements, chat colors, activity tracking, teleport and travel commands.",
 		"Since 1.1.0: every command in a window (/help), output windows with paging, admin configuration (/bcconfig), permission overview (/permissions), /modlist, /roletime, /roles, /rtp and an economy (/money, /pay, /baltop) that works together with Pytonia Automation and THE TRADER.",
-		"Since 1.2.0: audio sources - admins place music and sounds (Ogg Vorbis files in the world's bcc-audio folder) in the world with range, volume, loop crossfade, fades, triggers and channels (/audio).",
+		"Since 1.2.0: audio sources - admins place music and sounds (Ogg Vorbis files in the world's modconfigs/bcc-audio folder) in the world with range, volume, loop crossfade, fades, triggers and channels (/audio).",
+		"Since 1.3.0: players in protected areas can't hurt or be hurt by other players (spawn and/or claims, optionally also colonists), and colonists killed by griefers come back at the banner for free and take over their job. The name above a player's head shows his role tag like in chat. All config and data files are now in the world's modconfigs folder (gamedata/savegames/<world>/modconfigs/) - moved there automatically from the world folder.",
 		"Other mods can register commands, permissions and use the economy and audio sources through ColonyCommands.BccApi."
 	],
 	"dllpath" : "ColonyCommands.dll",
@@ -22,7 +23,19 @@
 		"0.18.0.10"
 	],
 	"patchnotes": [
-		{ "version": "1.2.0", "notes": [
+		{ "version": "1.3.0", "date": "2026-12-14", "notes": [
+				"new: players in protected areas can't be hurt by other players and can't hurt them - PlayerProtection SpawnAndClaims (default), SpawnOnly, ClaimsOnly or None; monsters and own hits not affected",
+				"new: ProtectColonists (default off) - the same rule for colonists",
+				"new: a colonist killed by a foreign player comes back for free at the banner and takes over its job (RespawnGriefedColonists, default on) - the kill still counts for jail / kick / ban",
+				"colonists killed by a player's rocket or grenade blast count as killed by that player; one blast kicks or bans only once",
+				"new: the name above a player's head shows the role tag of his highest role like in chat - default [Role] Name, plain text (the game shows no colors there) (chatcolors.json NameTags, NameTagFormat; /bcconfig - Chat line and name tag format); a change shows when the player next comes into sight",
+				"all config and data files are now in the world's modconfigs folder (gamedata/savegames/<world>/modconfigs/) instead of loose in the world folder",
+				"moved there automatically once at the first start, so only modconfigs has them - old copies with the same content are removed from the world folder, a file in modconfigs with other content is never overwritten (the old one is kept in modconfigs/migrated-old), the server log lists everything",
+				"audio tracks: modconfigs/bcc-audio; self test: modconfigs/bcc-selftest.txt; the game's own files (permissiongroups.json, permissionusers.json, worldconfig.json) stay in the world folder",
+				"for mod developers: BccApi.RegisterSettingsSection (API version 3) adds another mod's settings to the configuration window (/bcconfig) - used by Pytonia Starter-Kit 1.1.1"
+			]
+		},
+		{ "version": "1.2.0", "date": "2026-11-26", "notes": [
 				"new: audio sources (/audio, window, /bcconfig -> Audio sources) - music and sounds from Ogg Vorbis files in the world folder bcc-audio, placed in the world by admins",
 				"new: positional (3D) or area mode, range, volume, loop with crossfade, fade in/out, synced or per player, triggers (in range, enter, click, join, interval, daybreak, nightfall, time of day, manual), duration, cooldown, day/night, channels with priority for blending",
 				"new: only players in range get the sound; /audio show toggles markers with range rings (default off)",
@@ -31,11 +44,11 @@
 				"new: BccApi version 2 - GetAudioSourceNames, PlayAudioSource, StopAudioSource, SetAudioSourceEnabled"
 			]
 		},
-		{ "version": "1.1.1", "notes": [
+		{ "version": "1.1.1", "date": "2026-11-25", "notes": [
 				"fixed: the role tag ({rolename:top} and next to player names) shows the real highest role again - the role tree decides, a base role that every time role inherits (e.g. the default role) only shows if the player has nothing above it"
 			]
 		},
-		{ "version": "1.1.0", "notes": [
+		{ "version": "1.1.0", "date": "2026-11-24", "notes": [
 				"new: /help opens a command window (only commands you may use) with filter, paging, details and execute with parameter fields - permissions are re-checked on the server for every click",
 				"new: output of info commands (/top, /online, /roles, /roletime, ...) in windows with paging and a back button; players exclude commands with /bcui or /bcsettings, the server list Ui.ExcludedCommands always wins",
 				"new: /roletime, /roles, /rtp (random teleport with server-side range and cooldown), /modlist (preview image, version, description, detail page), /permissions (all permissions in the game, mod, who has them, unused ones - admins only), /bcconfig (admin configuration window)",
@@ -63,12 +76,12 @@
 				"fixed row buttons (role Edit/Remove, home Teleport/Delete); /rtp with ground correction and parachute; window executions logged with result; logo under the window title; paging only beyond 500 lines; clearer headings"
 			]
 		},
-		{ "version": "1.0.17", "notes": [
+		{ "version": "1.0.17", "date": "2026-08-22", "notes": [
 				"fixed implausibly high /top time and /mtop time values (e.g. thousands of hours) for some players - a player is added to the game's connected-players list (picked up by the autosave/disconnect playtime tracking) before this mod's activity tracker resets their session start time, so a connection that dropped mid-load, or an autosave landing in that gap, could credit them with the entire time since their previous session as 'played'",
 				"now resets the session start time as early as possible (OnPlayerConnectedEarly), and any single tracked gap over 24 hours is discarded instead of added to playtime, as a safety net against stale timestamps"
 			]
 		},
-		{ "version": "1.0.16", "notes": [
+		{ "version": "1.0.16", "date": "2026-08-22", "notes": [
 				"{rolename:top}/{rolename:bottom}/{rolename:<group>} no longer auto-wrap a group's prefix in [brackets] - a prefix like \"<b>[Owner]</b>\" was being double-bracketed to \"[<b>[Owner]</b>]\"; brackets are now entirely up to the prefix value itself, so include them there (e.g. \"[God]\") if wanted",
 				"updated chatcolors.example.json's prefixes to include their own brackets to match"
 			]
@@ -125,175 +138,175 @@
 				"existing playeractivity.json entries are now migrated automatically to the new '<id> (<steamid>, profile <n>)' key format on world load"
 			]
 		},
-		{ "version": "1.0.6", "notes": [
+		{ "version": "1.0.6", "date": "2026-04-27", "notes": [
 				"fixed quarter block placement regression caused by the transport compatibility hook reserving non-transport clicks too early",
 				"transport clicks are now marked reserved only after confirming the clicked block is actually rail, elevator or glider related"
 			]
 		},
-		{ "version": "1.0.5", "notes": [
+		{ "version": "1.0.5", "date": "2026-04-06", "notes": [
 				"added an anti-grief join popup so players can see the notice even when the chat stays collapsed",
 				"made the join popup configurable via ShowJoinPopup in antigrief-config.json",
 				"skip the anti-grief join notice entirely when protection and punishments are fully disabled"
 			]
 		},
-		{ "version": "1.0.4", "notes": [
+		{ "version": "1.0.4", "date": "2026-04-06", "notes": [
 				"pushed the anti-grief join message later to avoid the local client chatbox race"
 			]
 		},
-		{ "version": "1.0.3", "notes": [
+		{ "version": "1.0.3", "date": "2026-04-06", "notes": [
 				"fixed local world startup by creating default anti-grief config without relying on backup folders",
 				"moved the transport compatibility hook into the main callback manager and added targeted transport logging",
 				"delayed the anti-grief join message to avoid an early local client chat crash"
 			]
 		},
-		{ "version": "1.0.2", "notes": [
+		{ "version": "1.0.2", "date": "2026-04-06", "notes": [
 				"added a transport compatibility fallback for rail, elevator and glider clicks on 0.15.1.0",
 				"kept the anti-grief join callback active and verified in current logs"
 			]
 		},
-		{ "version": "1.0.1", "notes": [
+		{ "version": "1.0.1", "date": "2026-04-06", "notes": [
 				"rebuilt against Colony Survival 0.15.1.0",
 				"updated player movement and position hooks for the current API",
 				"refreshed anti-grief banner handling for outposts and modern saves"
 			]
 		},
-		{ "version": "0.9.6", "notes": [
+		{ "version": "0.9.6", "date": "2023-03-11", "notes": [
 				"updated /help to list only commands the player can use"
 			]
 		},
-		{ "version": "0.9.5", "notes": [
+		{ "version": "0.9.5", "date": "2023-01-29", "notes": [
 				"fixed a bug with jailing after killing colonists"
 			]
 		},
-		{ "version": "0.9.4", "notes": [
+		{ "version": "0.9.4", "date": "2023-01-14", "notes": [
 				"fixed a bug where outpost banners could overlap other colonies"
 			]
 		},
-		{ "version": "0.9.3", "notes": [
+		{ "version": "0.9.3", "date": "2023-01-07", "notes": [
 				"jail system works as expected now, several bugs fixed",
 				"/warp command is activated (was missing for unknown reasons)",
 				"steam hash usable again instead of player name for all commands (see /online id)" 
 			]
 		},
-		{ "version": "0.9.2", "notes": [
+		{ "version": "0.9.2", "date": "2023-01-02", "notes": [
 				"antigrief check now includes height to allow sky island builds"
 			]
 		},
-		{ "version": "0.9.1", "notes": [
+		{ "version": "0.9.1", "date": "2022-12-26", "notes": [
 				"updated for game version 0.9"
 			]
 		},
-		{ "version": "0.8.14", "notes": [
+		{ "version": "0.8.14", "date": "2022-03-13", "notes": [
 				"/ban command supports temporary bans and new /banlog command"
 			]
 		},
-		{ "version": "0.8.13", "notes": [
+		{ "version": "0.8.13", "date": "2022-01-15", "notes": [
 				"added /total command. show total existing item amount on the server"
 			]
 		},
-		{ "version": "0.8.12", "notes": [
+		{ "version": "0.8.12", "date": "2021-12-04", "notes": [
 				"added /mtop command. same as /top but always includes issuing player rank"
 			]
 		},
-		{ "version": "0.8.11", "notes": [
+		{ "version": "0.8.11", "date": "2021-12-04", "notes": [
 				"fixed issue with group permission restore after server restart"
 			]
 		},
-		{ "version": "0.8.10", "notes": [
+		{ "version": "0.8.10", "date": "2021-05-22", "notes": [
 				"show [RP] marker also without color group definition",
 				"enable hook into chat colors/prefixes for other mods"
 			]
 		},
-		{ "version": "0.8.9", "notes": [
+		{ "version": "0.8.9", "date": "2021-05-16", "notes": [
 				"/rpban and /rpunban commands to allow banning people from using the /rp command"
 			]
 		},
-		{ "version": "0.8.8", "notes": [
+		{ "version": "0.8.8", "date": "2021-04-22", "notes": [
 				"antigrief checks custom protection areas first to secure them from nearby banners",
 				"for /war participants permissions are reduced to peasant"
 			]
 		},
-		{ "version": "0.8.7", "notes": [
+		{ "version": "0.8.7", "date": "2021-03-18", "notes": [
 				"fixed protection range missing the outermost block"
 			]
 		},
-		{ "version": "0.8.6", "notes": [
+		{ "version": "0.8.6", "date": "2021-02-20", "notes": [
 				"/top commands counts colonists only for the colony leader, not all owners",
 				"banning a player will automatically purge all his colonies",
 				"/inactive now shows the number of affected colonies and colonists",
 				"/purgebanner days only purges colonies with all owners inactive"
 			]
 		},
-		{ "version": "0.8.5", "notes": [
+		{ "version": "0.8.5", "date": "2021-01-23", "notes": [
 				"added /rp on|off command to allow a chat marker [RP] for roleplay",
 				"after server startup colonies without owner will be automatically purged"
 			]
 		},
-		{ "version": "0.8.4", "notes": [
+		{ "version": "0.8.4", "date": "2021-01-17", "notes": [
 				"improved colony name matching for /warpbanner"
 			]
 		},
-		{ "version": "0.8.3", "notes": [
+		{ "version": "0.8.3", "date": "2021-01-02", "notes": [
 				"Prevent server connections in the first minutes after startup (for heavy load servers)"
 			]
 		},
-		{ "version": "0.8.2", "notes": [
+		{ "version": "0.8.2", "date": "2020-12-13", "notes": [
 				"AngryGuards (if installed) will get notified of /war start"
 			]
 		},
-		{ "version": "0.8.1", "notes": [
+		{ "version": "0.8.1", "date": "2020-12-06", "notes": [
 				"updated for CS 0.8.0",
 				"changed default antigrief range to 100 blocks again to match the game max banner area"
 			]
 		},
-		{ "version": "0.7.15", "notes": [
+		{ "version": "0.7.15", "date": "2020-10-24", "notes": [
 				"new /war command to allow colony player wars",
 				"custom jail sizes possible, like 10x50x20"
 			]
 		},
-		{ "version": "0.7.14", "notes": [
+		{ "version": "0.7.14", "date": "2020-07-15", "notes": [
 				"fixed color for /whisper",
 				"jailing does now remove all permissions from a player"
 			]
 		},
-		{ "version": "0.7.13", "notes": [
+		{ "version": "0.7.13", "date": "2020-07-12", "notes": [
 				"fixed a bug where you could not set multiple travel paths",
 				"fixed a crash for /bannername"
 			]
 		},
-		{ "version": "0.7.12", "notes": [
+		{ "version": "0.7.12", "date": "2020-04-12", "notes": [
 				"the travel system now automatically warps players",
 				"fix some more occurences of the default spawn point",
 				"use real distance for warp range calculation"
 			]
 		},
-		{ "version": "0.7.11", "notes": [
+		{ "version": "0.7.11", "date": "2020-04-06", "notes": [
 				"fixed /warpspawn to take the real spawn point",
 				"/purgebanner failed on colonies without banner"
 			]
 		},
-		{ "version": "0.7.10", "notes": [
+		{ "version": "0.7.10", "date": "2020-03-16", "notes": [
 				"fixed chatcolors"
 			]
 		},
-		{ "version": "0.7.9", "notes": [
+		{ "version": "0.7.9", "date": "2019-12-08", "notes": [
 				"updated for CS 0.7.1"
 			]
 		},
-		{ "version": "0.7.8", "notes": [
+		{ "version": "0.7.8", "date": "2019-11-17", "notes": [
 				"config option EnableWarpCommand to disable the /warp command",
 				"removed alias /home from /warpbanner; other mods already use it",
 				"config option OnlineBackupIntervalHours (default 0) to automatically create backups",
 				"optional colonists per colony limit. Based on player permission tier and zombie spawn difficulty"
 			]
 		},
-		{ "version": "0.7.7", "notes": [
+		{ "version": "0.7.7", "date": "2019-09-08", "notes": [
 				"/colonycap works now and limits total colonists per player",
 				"added playtime to /lastseen",
 				"jail time gets paused if a player disconnects and resumes on reconnect"
 			]
 		},
-		{ "version": "0.7.6", "notes": [
+		{ "version": "0.7.6", "date": "2019-08-17", "notes": [
 				"aliases /visitjail and /leavejail for /jailleave and /jailvisit",
 				"warp aliases /home and /spawn",
 				"permission mods.scarabol.commands.placewater to restrict placement of water blocks",
@@ -302,7 +315,7 @@
 				"avoid warping while player is mounted"
 			]
 		},
-		{ "version": "0.7.5", "notes": [
+		{ "version": "0.7.5", "date": "2019-08-14", "notes": [
 				"/purgebanner days {minage} to clear abandoned colonies",
 				"fixed /spawnnpc and /inactive commands",
 				"Antigrief now also checks builder/digger areas",
@@ -311,81 +324,81 @@
 				"/list {player} command to list colonies"
 			]
 		},
-		{ "version": "0.7.4", "notes": [
+		{ "version": "0.7.4", "date": "2019-08-11", "notes": [
 				"fixed /killnpc",
 				"fixed /areashow",
 				"fixed /purgebanner all",
 				"/top implemented again"
 			]
 		},
-		{ "version": "0.7.3", "notes": [
+		{ "version": "0.7.3", "date": "2019-08-04", "notes": [
 				"fixed /mute handling"
 			]
 		},
-		{ "version": "0.7.2", "notes": [
+		{ "version": "0.7.2", "date": "2019-07-30", "notes": [
 				"all /warp and /jail commands now work properly",
 				"admin staff is unaffected by antigrief",
 				"new command /purgebanner to clean banners/colonies"
 			]
 		},
-		{ "version": "0.7.1", "notes": [
+		{ "version": "0.7.1", "date": "2019-07-28", "notes": [
 				"updated to game version 0.7"
 			]
 		},
-		{ "version": "6.3.24", "notes": [
+		{ "version": "6.3.24", "date": "2019-07-27", "notes": [
 			"/spawnnpc has an optional parameter targetplayer to spawn colonists for another player",
 			"/deletejobs will retry chunk loading several times"
 			]
 		},
-		{ "version": "6.3.23", "notes": [
+		{ "version": "6.3.23", "date": "2018-10-02", "notes": [
 			"/areashow {add|remove} to toggle showing area job highlights of all players. /areashow without parameters to reload the job list",
 			"/customarea to find custom protectiona areas"
 			]
 		},
-		{ "version": "6.3.22", "notes": [
+		{ "version": "6.3.22", "date": "2018-09-02", "notes": [
 			"/inactive and /purgeall now both have a max option (optinal) to limit the amount of output",
 			"/purgeall deletes areajobs of a player, too",
 			"/spawnnpc to spawn in colonists",
 			"/beds to spawn beds around the banner"
 			]
 		},
-		{ "version": "6.3.21", "notes": [
+		{ "version": "6.3.21", "date": "2018-08-19", "notes": [
 			"/deletejobs now loads chunks as needed, might introduce lag",
 			"synchronized mod version with git release tags to allow ModManager to recognize the newest one"
 			]
 		},
-		{ "version": "0.6.3.20", "notes": [
+		{ "version": "0.6.3.20", "date": "2018-08-19", "notes": [
 			"/production command to track daily production of items"
 			]
 		},
-		{ "version": "0.6.3.19", "notes": [
+		{ "version": "0.6.3.19", "date": "2018-08-06", "notes": [
 			"Setting NpcKillsJail|Ban|KickThreshold to 0 disables the feature",
 			"/deletejobs checks if chunks are loaded and sends a warning message, if not",
 			"/deletejobspeed command for admins to adjust how many blocks per second get deleted (4-8 should be reasonable)"
 			]
 		},
-		{ "version": "0.6.3.18", "notes": [
+		{ "version": "0.6.3.18", "date": "2018-08-03", "notes": [
 			"/deletejobs has an optional option includebeds now and deletes jobs without creating lag",
 			"/killplayer, /killnpcs, /deletejobs all got a second permission with .self at the end. Can be set to allow players to use the commands on themselves"
 			]
 		},
-		{ "version": "0.6.3.17", "notes": [
+		{ "version": "0.6.3.17", "date": "2018-08-01", "notes": [
 			"updated permission settings: mods.scarabol.commands.deletejobs.self to allow deleting you own jobs.",
 			"mods.scarabol.commands.deletejobs is only required for admins to allow deleting other player's jobs"
 			]
 		},
-		{ "version": "0.6.3.16", "notes": [
+		{ "version": "0.6.3.16", "date": "2018-08-01", "notes": [
 			"/deletejobs [player] command (requires permission mods.scarabol.commands.deletejobs)"
 			]
 		},
-		{ "version": "0.6.3.15", "notes": [
+		{ "version": "0.6.3.15", "date": "2018-07-28", "notes": [
 			"Hashcodes for playername. The command '/online id' will list hashcodes in addition to the playernames. ",
 			"those hash codes can be used for all commands instead of the player name",
 			"new command /help to display available commands",
 			"new config file setting UnscoredPlayers to hide specific players from the /top command's scoring"
 			]
 		},
-		{ "version": "0.6.3.14", "notes": [
+		{ "version": "0.6.3.14", "date": "2018-06-27", "notes": [
 			"When a player can't place his/her banner the message returns more details information how close the closest banner is",
 			"Jail feature added. After a jail position was set admins can jail players as form of punishment",
 			"There is also a new NPCkillJailThreshold setting to automatically jail players for killing colonists."

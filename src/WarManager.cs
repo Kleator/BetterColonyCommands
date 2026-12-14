@@ -35,7 +35,7 @@ namespace ColonyCommands {
 
 		static string SaveFile {
 			get {
-				return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, "war-permissions-to-restore.json"));
+				return BccPaths.ConfigFile("war-permissions-to-restore.json");
 			}
 		}
 

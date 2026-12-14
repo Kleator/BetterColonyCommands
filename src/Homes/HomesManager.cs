@@ -52,7 +52,7 @@ namespace ColonyCommands
 		static bool loadFailed;
 
 		static BccSettings.HomesSettings Cfg => BccSettingsManager.Settings.Homes;
-		static string FilePath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, FILE_NAME);
+		static string FilePath => BccPaths.ConfigFile(FILE_NAME);
 
 		public static bool IsActive => Cfg.Enabled && !loadFailed;
 
@@ -104,7 +104,7 @@ namespace ColonyCommands
 				}
 
 				// players with own permissions (permissionusers.json)
-				string usersPath = Path.Combine("gamedata", "savegames", ServerManager.WorldName, "permissionusers.json");
+				string usersPath = BccPaths.WorldFile("permissionusers.json");
 				bool usersChanged = false;
 				if (File.Exists(usersPath)) {
 					JObject users = JObject.Parse(File.ReadAllText(usersPath));

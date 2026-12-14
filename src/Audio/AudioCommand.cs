@@ -159,7 +159,7 @@ namespace ColonyCommands
 			BccChat.Send(p, $"{Style.Cmd("/audio")} {Style.Muted("window (or list in chat)")} · {Style.Cmd("/audio tracks")} · {Style.Cmd("/audio show")} {Style.Muted("markers on/off")} · {Style.Cmd("/audio near")}");
 			BccChat.Send(p, $"{Style.Cmd("/audio add <track> [name]")} {Style.Muted("at your position")} · {Style.Cmd("/audio remove|move|tp|play|stop|on|off|info|edit <name>")}");
 			BccChat.Send(p, $"{Style.Cmd("/audio set <name> <setting> <value>")} {Style.Muted("settings: " + string.Join(", ", Settable().Select(f => f.Name)))}");
-			BccChat.Send(p, Style.Muted($"Tracks are the Ogg Vorbis files in the world folder {BccAudio.FOLDER} (new files need a restart)."));
+			BccChat.Send(p, Style.Muted($"Tracks are the Ogg Vorbis files in the world's folder {BccPaths.FOLDER}/{BccAudio.FOLDER} (new files need a restart)."));
 		}
 
 		static void List(Players.Player p)
@@ -181,7 +181,7 @@ namespace ColonyCommands
 
 		static void Tracks(Players.Player p)
 		{
-			BccChat.Send(p, Style.Header("Audio tracks") + Style.Muted($" (folder {BccAudio.FOLDER} in the world folder, {BccAudio.TotalBytes / 1024} KB for every joining player)"));
+			BccChat.Send(p, Style.Header("Audio tracks") + Style.Muted($" (folder {BccPaths.FOLDER}/{BccAudio.FOLDER} in the world folder, {BccAudio.TotalBytes / 1024} KB for every joining player)"));
 			foreach (KeyValuePair<string, AudioTrackSettings> kvp in BccAudio.AllTracks) {
 				AudioTrackSettings t = kvp.Value;
 				string state = BccAudio.IsPlayable(kvp.Key) ? Style.Success("ready") : Style.Error(t.Problem.Length > 0 ? t.Problem : "not loaded (restart)");

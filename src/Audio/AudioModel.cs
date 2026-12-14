@@ -6,7 +6,7 @@ using Newtonsoft.Json.Converters;
 
 namespace ColonyCommands
 {
-	// Data of gamedata/savegames/<world>/bcc-audio.json: the audio tracks found in the world's
+	// Data of gamedata/savegames/<world>/modconfigs/bcc-audio.json: the audio tracks found in the world's
 	// bcc-audio folder and the audio sources placed in the world. Pure data - no game types, so the
 	// audio engine can be tested outside the game.
 

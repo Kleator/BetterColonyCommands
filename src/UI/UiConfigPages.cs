@@ -12,7 +12,7 @@ using Pipliz;
 namespace ColonyCommands
 {
 	// Admin configuration window. Every config object is edited generically through reflection:
-	// bool -> toggle; numbers, strings -> text field; List<string>/List<int> -> comma separated;
+	// bool -> toggle; enum -> drop-down (labels from [Description]); numbers, strings -> text field; List<string>/List<int> -> comma separated;
 	// Dictionary<string,double> -> "key=value, key=value". Complex entries (protection areas, jail
 	// records, ...) are shown read-only with the command that manages them.
 	// Permission mods.scarabol.commands.config is checked when building AND when saving.
@@ -49,6 +49,9 @@ namespace ColonyCommands
 			{ "ShowJoinPopup", "Ticked = new players also get the protection notice as a small popup (not only as chat line)." },
 			{ "ShowJoinChatMessage", "Ticked = every joining player gets the chat line 'Anti-Grief protection enabled'. Unticked = no chat line for anyone (the popup above is separate)." },
 			{ "ProtectionIncludesHeightCheck", "Ticked = the protection is a cube (also limited in height), unticked = a column from bedrock to sky." },
+			{ "PlayerProtection", "Where players can't hurt each other: a player standing there takes no damage from other players and can't hurt anybody (also not outside). Spawn = spawn area and custom protected areas, claims = banner areas, None = no protection (everybody can be hurt by every player everywhere, also colonists). Monsters are not affected." },
+			{ "RespawnGriefedColonists", "Ticked = a colonist killed by a foreign player (not an owner, no war on both sides) comes back for free at the banner and takes over its job, so griefing does not weaken the colony. The kill still counts for jail / kick / ban." },
+			{ "ProtectColonists", "Ticked = the same rule for colonists: players can't hurt colonists standing in those areas, and a player standing there can't hurt colonists anywhere." },
 			{ "ColonistLimit", "Max. colonists per player. 0 = no limit (unlimited)." },
 			{ "ColonistLimitCheckSeconds", "How often (seconds) the colonist limit is checked." },
 			{ "ColonistLimitMaxKillPerIteration", "Max. colonists removed per check when a player is above the limit." },
@@ -115,7 +118,7 @@ namespace ColonyCommands
 						{ "jailx", "set with /setjail" }, { "jaily", "set with /setjail" }, { "jailz", "set with /setjail" },
 						{ "jailvx", "set with /setjail visitor" }, { "jailvy", "set with /setjail visitor" }, { "jailvz", "set with /setjail visitor" }
 					} },
-				new ConfigSection { Key = "chatformat", Title = "Chat line format", File = "chatcolors.json", Target = () => ChatColors.Colors, Save = ChatColors.SaveChatColors, CustomFields = ChatFormatFields }
+				new ConfigSection { Key = "chatformat", Title = "Chat line and name tag format", File = "chatcolors.json", Target = () => ChatColors.Colors, Save = ChatColors.SaveChatColors, CustomFields = ChatFormatFields }
 			};
 			{
 				list.Insert(6, new ConfigSection { Key = "homes", Title = "Home points (/home)", File = "bcc-settings.json", Target = () => BccSettingsManager.Settings.Homes, Save = BccSettingsManager.AfterChange });
@@ -126,7 +129,64 @@ namespace ColonyCommands
 					CustomFields = PytoniaRoleFields,
 					Unavailable = () => PytoniaBridge.IsReady ? null : "Pytonia Automation's data is not loaded (yet)." });
 			}
+			// sections of other mods (BccApi.RegisterSettingsSection)
+			lock (External) {
+				list.AddRange(External);
+			}
 			return list;
+		}
+
+		// sections of other mods (BccApi.RegisterSettingsSection), shown after BCC's own in registration order
+		static readonly List<ConfigSection> External = new List<ConfigSection>();
+
+		internal static bool RegisterExternal(string modName, string key, string title, string file, Func<object> target, Action save, Func<string> info)
+		{
+			if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(title) || target == null) {
+				return false;
+			}
+			string mod = string.IsNullOrWhiteSpace(modName) ? CommandRegistry.UNKNOWN_MOD : modName.Trim();
+			ConfigSection section = new ConfigSection {
+				Key = "mod:" + key.Trim(),
+				Title = $"{title.Trim()} ({mod})",
+				File = string.IsNullOrWhiteSpace(file) ? mod : file.Trim(),
+				Target = () => Guarded(mod, "read", target),
+				Save = () => Guarded<object>(mod, "save", () => { save?.Invoke(); return null; }),
+				Info = info == null ? (Func<string>)null : () => Guarded(mod, "status", info)
+			};
+			bool replaced;
+			lock (External) {
+				replaced = External.RemoveAll(s => s.Key == section.Key) > 0;
+				External.Add(section);
+			}
+			if (!replaced) {
+				Log.Write($"Better Colony Commands: configuration section '{section.Title}' added");
+			}
+			return true;
+		}
+
+		internal static void RemoveExternalForTest(string key)
+		{
+			lock (External) {
+				External.RemoveAll(s => s.Key == key);
+			}
+		}
+
+		internal static string[] ExternalKeys()
+		{
+			lock (External) {
+				return External.Select(s => s.Key).ToArray();
+			}
+		}
+
+		// a failing foreign mod must not break the configuration window
+		static T Guarded<T>(string mod, string what, Func<T> call) where T : class
+		{
+			try {
+				return call();
+			} catch (Exception e) {
+				Log.WriteWarning($"Better Colony Commands: configuration section of {mod} ({what}) failed: {e.Message}");
+				return null;
+			}
 		}
 
 		static ConfigSection FindSection(string key) => Sections().FirstOrDefault(s => s.Key == key);
@@ -154,6 +214,7 @@ namespace ColonyCommands
 			UiManager.PermissionNotice(menu, player);
 			menu.Items.Add(UiManager.Text("Choose a section. Changes are saved to the file right away and apply immediately.", -1, 15));
 			menu.Items.Add(UiManager.Text(Style.Muted("Travel paths and the name blacklist are managed with /travel and blacklistedwords.json + /bcreload."), -1, 13));
+			menu.Items.Add(UiManager.Text(Style.Muted($"Files: gamedata/savegames/{ServerManager.WorldName}/{BccPaths.FOLDER}/ (the game's permissiongroups.json stays in the world folder)."), -1, 13));
 			List<ConfigSection> sections = Sections().Where(s => s.Visible == null || s.Visible(player)).ToList();
 			state.RowKeys = sections.Select(s => s.Key).ToList();
 			int w = UiManager.ContentWidth;
@@ -163,6 +224,20 @@ namespace ColonyCommands
 					(UiManager.Text($"<b>{s.Title}</b> {Style.Muted(s.File)}", 30, 16), w - 130),
 					(UiManager.Button("row", i.ToString(), s.OpensPage != null ? "Open" : "Edit", 110), 116)), w, 38, 0f, 0f, 2f, 2f, UiManager.RowColor(i)));
 			}
+		}
+
+		// "bcc-settings.json" -> "modconfigs/bcc-settings.json" (relative to the world folder)
+		static string FileLocation(string file)
+		{
+			if (System.Array.IndexOf(BccPaths.LegacyFiles, file) >= 0) {
+				return BccPaths.Display(file);
+			}
+			if (file == "pytonia-automation.json") {
+				// Pytonia Automation's own file, wherever that mod keeps it
+				string path = BccPaths.ForeignFile(file);
+				return path.StartsWith(System.IO.Path.Combine(BccPaths.WorldFolder, BccPaths.FOLDER)) ? BccPaths.Display(file) : file;
+			}
+			return file;
 		}
 
 		static List<FieldRef> FieldsOf(ConfigSection section)
@@ -189,8 +264,19 @@ namespace ColonyCommands
 
 		static bool IsSupported(Type t)
 		{
-			return t == typeof(bool) || t == typeof(int) || t == typeof(long) || t == typeof(float) || t == typeof(double) || t == typeof(string)
+			return t.IsEnum || t == typeof(bool) || t == typeof(int) || t == typeof(long) || t == typeof(float) || t == typeof(double) || t == typeof(string)
 				|| t == typeof(List<string>) || t == typeof(List<int>) || t == typeof(Dictionary<string, double>) || t == typeof(Dictionary<string, int>);
+		}
+
+		// drop-down entries of an enum: the [Description] of each value, else its name
+		static List<string> EnumLabels(Type t)
+		{
+			List<string> labels = new List<string>();
+			foreach (object v in Enum.GetValues(t)) {
+				string name = Enum.GetName(t, v);
+				labels.Add(t.GetField(name)?.GetCustomAttribute<DescriptionAttribute>()?.Description ?? name);
+			}
+			return labels;
 		}
 
 		static string ToText(object value)
@@ -282,7 +368,7 @@ namespace ColonyCommands
 				menu.Items.Add(UiManager.Text(Style.Error(unavailable), -1, 15));
 				return;
 			}
-			menu.Items.Add(UiManager.Text(Style.Muted("File: " + section.File + " - lists are comma separated."), 22, 13));
+			menu.Items.Add(UiManager.Text(Style.Muted("File: " + FileLocation(section.File) + " - lists are comma separated."), 22, 13));
 			string info = section.Info?.Invoke();
 			if (!string.IsNullOrEmpty(info)) {
 				menu.Items.Add(UiManager.Text(info, -1, 14));
@@ -302,6 +388,12 @@ namespace ColonyCommands
 				} else if (f.Type == typeof(bool)) {
 					menu.LocalStorage.SetAs(key, (bool)value);
 					menu.Items.Add(new Toggle(new LabelData(label, ELabelAlignment.MiddleLeft, 15, LabelData.ELocalizationType.None), key));
+				} else if (f.Type.IsEnum) {
+					Array values = Enum.GetValues(f.Type);
+					menu.LocalStorage.SetAs(key, System.Math.Max(0, Array.IndexOf(values, value)));
+					menu.Items.Add(UiManager.Row(32,
+						(UiManager.Text(label, 30, 15), 260),
+						(new DropDownNoLabel(key, EnumLabels(f.Type), 30, w - 268), w - 260)));
 				} else {
 					menu.LocalStorage.SetAs(key, ToText(value));
 					menu.Items.Add(UiManager.Row(32,
@@ -319,12 +411,16 @@ namespace ColonyCommands
 				(UiManager.Button("cfgsave", null, "Save", 190, true, 34), 196)));
 		}
 
-		// chatcolors.json Format only - role colors are edited on each role's page (roles window)
+		// chatcolors.json Format and name tags - role colors are edited on each role's page (roles window)
 		static List<FieldRef> ChatFormatFields()
 		{
 			return new List<FieldRef> {
 				new FieldRef { Name = "Format", Description = "Chat line template (default {name}{rolename:top}{rp}: {message}). Placeholders: {name}, {message}, {rp}, {rolename:top}, {rolename:bottom}, {rolename:<role>}, {role:<role>;string:\"text\"}", Type = typeof(string),
-					Get = () => ChatColors.Format, Set = v => ChatColors.Format = (string)v }
+					Get = () => ChatColors.Format, Set = v => ChatColors.Format = (string)v },
+				new FieldRef { Name = "NameTags", Description = "Ticked = the name above a player's head (what other players see) shows the role tag of his highest role and the RP marker, like in chat - as plain text, the game shows no colors there. A change shows the next time a player comes into sight (joining, or after being out of sight).", Type = typeof(bool),
+					Get = () => ChatColors.NameTags, Set = v => ChatColors.NameTags = (bool)v },
+				new FieldRef { Name = "NameTagFormat", Description = $"Template for the name above the head (default {ChatColors.DefaultNameTagFormat}). Empty = the chat line without the message ({TextHelper.EscapeTags(ChatColors.WithoutMessage(ChatColors.Format))}). Same placeholders as Format, without {{message}}. Colors and other rich text are left out.", Type = typeof(string),
+					Get = () => ChatColors.NameTagFormat ?? "", Set = v => ChatColors.NameTagFormat = ((string)v ?? "").Trim() }
 			};
 		}
 
@@ -384,6 +480,13 @@ namespace ColonyCommands
 						continue;
 					}
 					newValue = token.Value<bool>();
+				} else if (f.Type.IsEnum) {
+					Array values = Enum.GetValues(f.Type);
+					int index = token.Type == JTokenType.Integer ? token.Value<int>() : (int.TryParse(token.ToString(), out int parsed) ? parsed : -1);
+					if (index < 0 || index >= values.Length) {
+						continue;
+					}
+					newValue = values.GetValue(index);
 				} else if (!TryParse(f.Type, token.Type == JTokenType.String ? token.Value<string>() : token.ToString(), out newValue, out string error)) {
 					state.Messages.Add(Style.Error($"{f.Name}: {error} - not changed"));
 					continue;

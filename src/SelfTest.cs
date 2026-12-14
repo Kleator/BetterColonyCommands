@@ -9,14 +9,14 @@ using Pipliz;
 namespace ColonyCommands
 {
 	// Developer self test without a game client. Only runs if the server admin puts a file
-	//   gamedata/savegames/<world>/bcc-selftest.txt
+	//   gamedata/savegames/<world>/modconfigs/bcc-selftest.txt (one in the world folder itself is moved there at start)
 	// next to the world. 20 seconds after the world loaded, every line of it is executed as a chat
 	// command by the server itself (full permissions), its output is captured, internal checks are
 	// run, and everything is written to bcc-selftest-result.txt. The request file is then renamed
 	// to bcc-selftest.done.txt so it runs only once.
 	public static class SelfTest
 	{
-		static string Dir => Path.Combine("gamedata", "savegames", ServerManager.WorldName);
+		static string Dir => BccPaths.ConfigFolder;
 
 		public static void AfterWorldLoad()
 		{
@@ -59,12 +59,24 @@ namespace ColonyCommands
 				var both = EconomyManager.ThreeWayMerge(new Dictionary<string, long> { { "x", 1000 } }, new Dictionary<string, long> { { "x", 1200 } }, new Dictionary<string, long>());
 				Check("first sync takes larger value (no double starting balance)", both["x"] == 1200, both["x"].ToString());
 
+				// settings sections of other mods (API 3)
+				ExternalSectionChecks(Check);
+
 				// paging
 				List<int> nums = Enumerable.Range(1, 23).ToList();
 				List<int> p3 = TextHelper.Page(nums, 3, 10, out int cp, out int pc);
 				Check("paging last page", pc == 3 && cp == 3 && p3.Count == 3 && p3[0] == 21);
 				TextHelper.Page(nums, 99, 10, out cp, out pc);
 				Check("paging clamps page", cp == 3);
+
+				// name tags (1.3.0): by default the chat line without the message
+				Check("name tag template from the chat format", ChatColors.WithoutMessage("{name}{rolename:top}{rp}: {message}") == "{name}{rolename:top}{rp}", ChatColors.WithoutMessage("{name}{rolename:top}{rp}: {message}"));
+				Check("name tag template, role tag first", ChatColors.WithoutMessage("{rolename:top}{name}> {message}") == "{rolename:top}{name}", ChatColors.WithoutMessage("{rolename:top}{name}> {message}"));
+				Check("name tag template keeps a closing tag", ChatColors.WithoutMessage("<color=#aaaaaa>{name}</color>: {message}") == "<color=#aaaaaa>{name}</color>", ChatColors.WithoutMessage("<color=#aaaaaa>{name}</color>: {message}"));
+				Check("name tag template, message first", ChatColors.WithoutMessage("{message} - {name}") == "{name}", ChatColors.WithoutMessage("{message} - {name}"));
+
+				// file locations (1.3.0): everything in modconfigs/, nothing left in the world folder
+				CheckFileLocations(request, (name, ok, detail) => Check(name, ok, detail), report);
 
 				// registry
 				List<BccCommandInfo> all = CommandRegistry.All();
@@ -147,6 +159,9 @@ namespace ColonyCommands
 						report.Add($"> {line}");
 						foreach (string o in Directive(line)) {
 							report.Add("    " + o);
+							if (o.TrimStart().StartsWith("FAIL")) {
+								failures++;
+							}
 						}
 						if (line.StartsWith("!quit")) {
 							quitRequested = true;
@@ -188,8 +203,235 @@ namespace ColonyCommands
 			}
 		}
 
+		static List<string> NameTagSelfTest(Players.Player p)
+		{
+			List<string> r = new List<string>();
+			bool oldOn = ChatColors.NameTags;
+			string oldFormat = ChatColors.NameTagFormat;
+			List<(string text, string to)> got = new List<(string, string)>();
+			NameTags.SendOverride = (about, text, to) => got.Add((text, to == null ? "everybody" : to.Name));
+			void Expect(string name, int count, Func<string, bool> textOk = null)
+			{
+				bool ok = got.Count == count && (textOk == null || (got.Count > 0 && textOk(got[got.Count - 1].text)));
+				string last = got.Count > 0 ? $": {TextHelper.EscapeTags(got[got.Count - 1].text)} to {got[got.Count - 1].to}" : "";
+				r.Add($"{(ok ? "PASS" : "FAIL")} {name} ({got.Count} sent{last})");
+				got.Clear();
+			}
+			try {
+				NameTags.Forget(p);
+				string configured = NameTags.TagOf(p);
+				r.Add($"configured: NameTags {ChatColors.NameTags}, NameTagFormat '{TextHelper.EscapeTags(ChatColors.NameTagFormat ?? "")}' -> {TextHelper.EscapeTags(configured)}  (seen as: {TextHelper.StripRichText(configured)})");
+				ChatColors.NameTags = true;
+				ChatColors.NameTagFormat = ChatColors.DefaultNameTagFormat;
+				string plainVisible = TextHelper.StripRichText(TextHelper.SafeName(p.Name));
+				string tag = NameTags.TagOf(p);
+				bool styled = tag != p.Name;
+				List<string> groups = ChatColors.GetMatchedGroupKeys(p);
+				string label = TextHelper.StripRichText(ChatColors.GetRoleLabel(groups.Count > 0 ? groups[0] : null));
+				string expected = (label.Length > 0 ? label + " " : "") + plainVisible + (RoleplayManager.IsRoleplaying(p) ? " [RP]" : "");
+				r.Add($"{(TextHelper.StripRichText(tag) == expected ? "PASS" : "FAIL")} default: role tag, space, name - '{TextHelper.StripRichText(tag)}' (expected '{expected}')");
+				ChatColors.NameTagFormat = "";
+				r.Add($"empty NameTagFormat = like the chat line: '{TextHelper.StripRichText(NameTags.TagOf(p))}'");
+				ChatColors.NameTagFormat = ChatColors.DefaultNameTagFormat;
+				r.Add($"chat format: {TextHelper.EscapeTags(ChatColors.Format)}");
+				r.Add($"name tag template: {TextHelper.EscapeTags(ChatColors.NameTagTemplate())}");
+				r.Add($"name tag of {p.Name}: {TextHelper.EscapeTags(tag)}  (seen as: {TextHelper.StripRichText(tag)})");
+				r.Add($"{(TextHelper.StripRichText(tag).Contains(plainVisible) ? "PASS" : "FAIL")} the tag contains the player's name");
+				r.Add($"{(tag == TextHelper.StripRichText(tag) ? "PASS" : "FAIL")} the tag is plain text (the game shows rich text tags as text)");
+				r.Add($"{(!ChatColors.Colors.Keys.Any(k => k.StartsWith("NameTag", StringComparison.OrdinalIgnoreCase)) ? "PASS" : "FAIL")} NameTags / NameTagFormat are settings, not role groups ({ChatColors.Colors.Count} groups)");
+				NameTags.Broadcast(p, false);
+				Expect(styled ? "a styled tag goes out once" : "a plain tag is not sent (the game has it)", styled ? 1 : 0);
+				NameTags.Broadcast(p, false);
+				Expect("unchanged: nothing sent again", 0);
+				ChatColors.NameTagFormat = "[T] {name}";
+				NameTags.Broadcast(p, false);
+				Expect("a changed format goes out", 1, t => TextHelper.StripRichText(t) == "[T] " + plainVisible);
+				NameTags.Broadcast(p, true);
+				Expect("forced (the game may just have sent the plain name): sent again", 1);
+				NameTags.OnPlayerConnectedLate(p);
+				NameTags.OnPlayerMoved(p);
+				Expect("first move after joining: own tag to everybody", 1, t => t.Contains("[T]"));
+				NameTags.OnPlayerMoved(p);
+				Expect("second move: nothing", 0);
+				ChatColors.NameTags = false;
+				NameTags.Broadcast(p, false);
+				Expect("switched off: the plain name goes back", 1, t => t == p.Name);
+				NameTags.Broadcast(p, true);
+				Expect("switched off and forced: nothing (the game's name is right)", 0);
+				// the real packet (SetNetworkedName) - to every connected client, none in a headless test
+				ChatColors.NameTags = true;
+				NameTags.SendOverride = null;
+				int before = NameTags.Sent;
+				NameTags.Broadcast(p, true);
+				r.Add($"{(NameTags.Sent == before + 1 ? "PASS" : "FAIL")} the real name packet is built and sent ({Players.ConnectedPlayers.Count} connected)");
+			} finally {
+				ChatColors.NameTags = oldOn;
+				ChatColors.NameTagFormat = oldFormat;
+				NameTags.SendOverride = null;
+				NameTags.Forget(p);
+			}
+			return r;
+		}
+
 		static bool quitRequested;
 		static bool crashRequested;
+
+		// 1.3.0: the files of the mod are in <world>/modconfigs/ - the real world and the migration on a test folder
+		delegate void CheckFn(string name, bool ok, string detail = "");
+
+		static void CheckFileLocations(string request, CheckFn check, List<string> report)
+		{
+			report.Add("== File locations (modconfigs/)");
+			string world = BccPaths.WorldFolder;
+			string configs = BccPaths.ConfigFolder;
+			BccPaths.MigrationResult last = BccPaths.LastMigration;
+			report.Add($"   migration at this start: {last.Moved.Count} moved, {last.Copied.Count} copied, {last.Removed.Count} removed (same content already in modconfigs/), {last.KeptOld.Count} kept in {BccPaths.MIGRATED_OLD}/, {last.Errors.Count} error(s)");
+			foreach (string m in last.Moved) {
+				report.Add("     moved " + m);
+			}
+			foreach (string m in last.Removed) {
+				report.Add("     removed old copy " + m);
+			}
+			foreach (string k in last.KeptOld) {
+				report.Add($"     both places: {k} -> {BccPaths.FOLDER}/{last.KeptAs[k]}");
+			}
+			foreach (string e in last.Errors) {
+				report.Add("     error " + e);
+			}
+			check("modconfigs/ folder exists", Directory.Exists(configs), configs);
+			check("self test file read from modconfigs/", Path.GetFullPath(request).StartsWith(Path.GetFullPath(configs)), request);
+			List<string> left = new List<string>();
+			foreach (string name in BccPaths.LegacyFiles) {
+				foreach (string suffix in new[] { "", ".bak", ".tmp" }) {
+					if (File.Exists(Path.Combine(world, name + suffix))) {
+						left.Add(name + suffix);
+					}
+				}
+			}
+			foreach (string folder in BccPaths.LegacyFolders) {
+				if (Directory.Exists(Path.Combine(world, folder))) {
+					left.Add(folder + "/");
+				}
+			}
+			check("no file of the mod left in the world folder", left.Count == 0, left.Count == 0 ? "" : string.Join(", ", left));
+			foreach (string name in new[] { "antigrief-config.json", "bcc-settings.json" }) {
+				check($"{name} in modconfigs/", File.Exists(Path.Combine(configs, name)) && BccPaths.ConfigFile(name) == Path.Combine(configs, name));
+			}
+			check("game files stay in the world folder", !File.Exists(Path.Combine(configs, "permissiongroups.json")) && !File.Exists(Path.Combine(configs, "worldconfig.json")) && File.Exists(Path.Combine(world, "worldconfig.json")));
+			check("bcc-audio folder in modconfigs/", BccAudio.FolderPath == Path.Combine(configs, BccAudio.FOLDER) && (Directory.Exists(BccAudio.FolderPath) || !BccSettingsManager.Settings.Audio.Enabled), BccAudio.FolderPath);
+			check("other mod's file: world folder while it isn't in modconfigs/", BccPaths.ForeignFile("bcc-selftest-nofile.json") == Path.Combine(world, "bcc-selftest-nofile.json"));
+
+			// the migration on a test folder: old layout of 1.2.0 plus files that are in modconfigs/ already
+			string test = Path.Combine(Path.GetTempPath(), "bcc-migrationtest-" + Guid.NewGuid().ToString("N"));
+			try {
+				string mc = Path.Combine(test, BccPaths.FOLDER);
+				Directory.CreateDirectory(Path.Combine(test, "bcc-audio"));
+				Directory.CreateDirectory(Path.Combine(test, "bcc-permission-backups"));
+				Directory.CreateDirectory(Path.Combine(mc, "bcc-audio"));
+				Directory.CreateDirectory(Path.Combine(mc, BccPaths.MIGRATED_OLD));
+				File.WriteAllText(Path.Combine(test, "antigrief-config.json"), "old-antigrief");
+				File.WriteAllText(Path.Combine(test, "bcc-settings.json.bak"), "old-settings-bak");
+				File.WriteAllText(Path.Combine(test, "playeractivity.json"), "old-activity");
+				File.WriteAllText(Path.Combine(test, "bcc-economy.json"), "old-economy");
+				File.WriteAllText(Path.Combine(mc, "bcc-economy.json"), "new-economy");
+				File.WriteAllText(Path.Combine(mc, BccPaths.MIGRATED_OLD, "bcc-economy.json"), "kept-earlier");
+				File.WriteAllText(Path.Combine(test, "bcc-audio", "a.ogg"), "old-a");
+				File.WriteAllText(Path.Combine(test, "bcc-audio", "b.ogg"), "old-b");
+				File.WriteAllText(Path.Combine(mc, "bcc-audio", "b.ogg"), "new-b");
+				File.WriteAllText(Path.Combine(test, "bcc-permission-backups", "permissiongroups-1.json"), "history");
+				File.WriteAllText(Path.Combine(test, "permissiongroups.json"), "game");
+				File.WriteAllText(Path.Combine(test, "worldconfig.json"), "game");
+				File.WriteAllText(Path.Combine(test, "pytonia-automation.json"), "other mod");
+				// already copied over earlier (same content in both places): the old one just goes
+				File.WriteAllText(Path.Combine(test, "bcc-homes.json"), "same-homes");
+				File.WriteAllText(Path.Combine(mc, "bcc-homes.json"), "same-homes");
+				File.WriteAllText(Path.Combine(test, "bcc-audio", "c.ogg"), "same-c");
+				File.WriteAllText(Path.Combine(mc, "bcc-audio", "c.ogg"), "same-c");
+
+				BccPaths.MigrationResult r = BccPaths.Migrate(test);
+				string Read(params string[] parts) => File.Exists(Path.Combine(parts)) ? File.ReadAllText(Path.Combine(parts)) : "(missing)";
+				check("migration: file moved", Read(mc, "antigrief-config.json") == "old-antigrief" && !File.Exists(Path.Combine(test, "antigrief-config.json")));
+				check("migration: .bak moved", Read(mc, "bcc-settings.json.bak") == "old-settings-bak" && !File.Exists(Path.Combine(test, "bcc-settings.json.bak")));
+				check("migration: playeractivity.json moved", Read(mc, "playeractivity.json") == "old-activity");
+				check("migration: modconfigs/ file is never overwritten", Read(mc, "bcc-economy.json") == "new-economy", Read(mc, "bcc-economy.json"));
+				check("migration: old copy kept in migrated-old/ under a free name", Read(mc, BccPaths.MIGRATED_OLD, "bcc-economy-2.json") == "old-economy"
+					&& Read(mc, BccPaths.MIGRATED_OLD, "bcc-economy.json") == "kept-earlier" && !File.Exists(Path.Combine(test, "bcc-economy.json")));
+				check("migration: folder merged file by file", Read(mc, "bcc-audio", "a.ogg") == "old-a" && Read(mc, "bcc-audio", "b.ogg") == "new-b"
+					&& Read(mc, BccPaths.MIGRATED_OLD, "bcc-audio", "b.ogg") == "old-b" && !Directory.Exists(Path.Combine(test, "bcc-audio")));
+				check("migration: folder moved whole", Read(mc, "bcc-permission-backups", "permissiongroups-1.json") == "history" && !Directory.Exists(Path.Combine(test, "bcc-permission-backups")));
+				check("migration: game files and other mods' files stay", Read(test, "permissiongroups.json") == "game" && Read(test, "worldconfig.json") == "game"
+					&& Read(test, "pytonia-automation.json") == "other mod" && !File.Exists(Path.Combine(mc, "pytonia-automation.json")));
+				check("migration: same content already in modconfigs/ - old one removed, nothing in migrated-old/", !File.Exists(Path.Combine(test, "bcc-homes.json"))
+					&& Read(mc, "bcc-homes.json") == "same-homes" && !File.Exists(Path.Combine(mc, BccPaths.MIGRATED_OLD, "bcc-homes.json"))
+					&& Read(mc, "bcc-audio", "c.ogg") == "same-c" && !File.Exists(Path.Combine(mc, BccPaths.MIGRATED_OLD, "bcc-audio", "c.ogg")));
+				check("migration: counts", r.Moved.Count == 5 && r.Removed.Count == 2 && r.KeptOld.Count == 2 && r.Copied.Count == 0 && r.Errors.Count == 0,
+					$"moved {string.Join(", ", r.Moved)}; removed {string.Join(", ", r.Removed)}; kept {string.Join(", ", r.KeptOld)}; errors {string.Join(", ", r.Errors)}");
+				BccPaths.MigrationResult again = BccPaths.Migrate(test);
+				check("migration: second run moves nothing", again.Count == 0 && again.Errors.Count == 0, again.Count.ToString());
+
+				// a file that can't be moved (open without delete sharing): copied, and the original is cleaned up at the next start
+				string locked = Path.Combine(test, "jail-config.json");
+				File.WriteAllText(locked, "locked-jail");
+				BccPaths.MigrationResult first;
+				using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+					first = BccPaths.Migrate(test);
+				}
+				bool copiedFirst = first.Copied.Contains("jail-config.json") && File.Exists(locked) && Read(mc, "jail-config.json") == "locked-jail";
+				bool movedFirst = first.Moved.Contains("jail-config.json");    // file systems that move open files
+				BccPaths.MigrationResult next = BccPaths.Migrate(test);
+				check("migration: copy left in the world folder is removed at the next start", (copiedFirst || movedFirst) && !File.Exists(locked)
+					&& Read(mc, "jail-config.json") == "locked-jail" && !File.Exists(Path.Combine(mc, BccPaths.MIGRATED_OLD, "jail-config.json"))
+					&& (movedFirst || next.Removed.Contains("jail-config.json")),
+					$"first run: {(copiedFirst ? "copied, original stayed" : movedFirst ? "moved" : "?")}; next run: removed {string.Join(", ", next.Removed)}; errors {string.Join(" | ", first.Errors.Concat(next.Errors))}");
+			} catch (Exception e) {
+				check("migration test folder", false, e.Message);
+			} finally {
+				try {
+					Directory.Delete(test, true);
+				} catch (Exception) {
+				}
+			}
+			report.Add("");
+			report.Add("== Internal checks (continued)");
+		}
+
+		class ExternalTestSettings
+		{
+			[System.ComponentModel.Description("test switch")]
+			public bool Switch = true;
+			public Dictionary<string, int> Items = new Dictionary<string, int> { { "bread", 5 } };
+		}
+
+		// BccApi.RegisterSettingsSection: registered, listed, fields reflected, saved, replaced, bad input refused
+		static void ExternalSectionChecks(Action<string, bool, string> check)
+		{
+			ExternalTestSettings settings = new ExternalTestSettings();
+			int saves = 0;
+			check("API version is 3", BccApi.GetApiVersion() == 3, BccApi.GetApiVersion().ToString());
+			check("settings section without target is refused", !BccApi.RegisterSettingsSection("Test", "bcc-selftest", "Test", "x.json", null, null), "");
+			check("settings section registered", BccApi.RegisterSettingsSection("Test Mod", "bcc-selftest", "Test section", "modconfigs/test.json", () => settings, () => saves++, () => "status"), "");
+			UiConfigPages.ConfigSection section = UiConfigPages.Sections().FirstOrDefault(s => s.Key == "mod:bcc-selftest");
+			check("settings section listed with the mod name", section != null && section.Title == "Test section (Test Mod)", section?.Title ?? "missing");
+			check("settings section key reported", BccApi.GetSettingsSectionKeys().Contains("mod:bcc-selftest"), string.Join(",", BccApi.GetSettingsSectionKeys()));
+			BccApi.RegisterSettingsSection("Test Mod", "bcc-selftest", "Test section 2", "modconfigs/test.json", () => settings, () => saves++, null);
+			check("same key replaces the section", UiConfigPages.Sections().Count(s => s.Key == "mod:bcc-selftest") == 1
+				&& UiConfigPages.Sections().First(s => s.Key == "mod:bcc-selftest").Title == "Test section 2 (Test Mod)", "");
+			Players.Player server = Players.GetPlayer(Players.GetServerID());
+			UiManager.PageState state = new UiManager.PageState { Kind = "configsection", Key = "mod:bcc-selftest" };
+			check("settings section of another mod builds", TryBuild(server, state, out string built), built);
+			check("its fields are on the page", state.RowKeys != null && state.RowKeys.SequenceEqual(new[] { "Switch", "Items" }), state.RowKeys == null ? "none" : string.Join(",", state.RowKeys));
+			try {
+				UiConfigPages.Save(server, state, new Newtonsoft.Json.Linq.JObject { { "f0", false }, { "f1", "bread=7, log=3" } });
+			} catch (Exception e) {
+				check("saving the section", false, e.Message);
+			}
+			check("saving writes the fields and calls the mod's save", !settings.Switch && settings.Items.Count == 2 && settings.Items["log"] == 3 && saves == 1,
+				$"Switch={settings.Switch}, Items={string.Join(",", settings.Items.Select(kv => kv.Key + "=" + kv.Value))}, saves={saves}");
+			BccApi.RegisterSettingsSection("Test Mod", "bcc-selftest-throws", "Broken", "x.json", () => throw new InvalidOperationException("boom"), null, null);
+			check("a failing foreign section does not break the page", TryBuild(server, new UiManager.PageState { Kind = "configsection", Key = "mod:bcc-selftest-throws" }, out string broken), broken);
+			UiConfigPages.RemoveExternalForTest("mod:bcc-selftest");
+			UiConfigPages.RemoveExternalForTest("mod:bcc-selftest-throws");
+		}
 
 		// test helpers: !addtradercoins <n>, !tradercoins, !autosave, !ledger, !quit
 		static List<string> Directive(string line)
@@ -369,6 +611,24 @@ namespace ColonyCommands
 					foreach (var kvp in EconomyManager.GetTop().Take(8)) {
 						result.Add($"{kvp.Key} = {kvp.Value} (pytonia snapshot {(EconomyLedgerStore.Ledger.PytoniaSnapshot.TryGetValue(kvp.Key, out long ps) ? ps.ToString() : "-")})");
 					}
+					break;
+				case "!pvp":
+					// player protection: real hits between two players at spawn / claim / wilderness, colonists, monsters
+					result.AddRange(ProtectionSelfTest.Run());
+					break;
+				case "!nametag": {
+					// !nametag <player> - the name tag of a player and what BCC sends when (test hook instead of the network)
+					string who = line.Length > 8 ? line.Substring(8).Trim() : "";
+					if (!PlayerHelper.TryGetPlayer(who, out Players.Player np, out string nerr, true)) {
+						result.Add("syntax: !nametag <player>");
+						break;
+					}
+					result.AddRange(NameTagSelfTest(np));
+					break;
+				}
+				case "!respawn":
+					// colonists killed by a foreign player come back at the banner and take over their job
+					result.AddRange(ProtectionSelfTest.RunRespawn());
 					break;
 				case "!quit":
 					result.Add("server will quit after writing this report");

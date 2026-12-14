@@ -90,13 +90,13 @@ namespace ColonyCommands {
 
 		static string ConfigFilePath {
 			get {
-				return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, CONFIG_FILE));
+				return BccPaths.ConfigFile(CONFIG_FILE);
 			}
 		}
 
 		static string LogFilePath {
 			get {
-				return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, LOG_FILE));
+				return BccPaths.ConfigFile(LOG_FILE);
 			}
 		}
 
@@ -294,7 +294,7 @@ namespace ColonyCommands {
 				}
 
 			} else {
-				Log.Write("No {0} found inside world directory, using default config", CONFIG_FILE);
+				Log.Write("No {0} found in the world's modconfigs/, using default config", CONFIG_FILE);
 				jailConfig.defaultJailTime = 5;
 				jailConfig.graceEscapeAttempts = 10;
 				jailConfig.prisonerGroup = "prisoner";

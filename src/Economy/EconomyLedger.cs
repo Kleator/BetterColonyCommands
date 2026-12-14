@@ -6,7 +6,7 @@ using Pipliz;
 
 namespace ColonyCommands
 {
-	// gamedata/savegames/<world>/bcc-economy.json
+	// gamedata/savegames/<world>/modconfigs/bcc-economy.json
 	public class EconomyLedger
 	{
 		// player key (Player.ID.ToStringReadable()) -> balance. Always kept up to date, also while
@@ -67,7 +67,7 @@ namespace ColonyCommands
 		static bool loadFailed;
 		static bool dirty;
 
-		static string FilePath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, FILE_NAME);
+		static string FilePath => BccPaths.ConfigFile(FILE_NAME);
 
 		public static void Load()
 		{

@@ -105,7 +105,7 @@ namespace ColonyCommands
 			List<string> playable = BccAudio.PlayableTracks;
 			UiManager.SectionHeader(menu, "Add a source at your position");
 			if (playable.Count == 0) {
-				menu.Items.Add(UiManager.Text(Style.Muted($"No tracks yet: put Ogg Vorbis files (*.ogg) into gamedata/savegames/{ServerManager.WorldName}/{BccAudio.FOLDER}/ and restart the server."), -1, 13));
+				menu.Items.Add(UiManager.Text(Style.Muted($"No tracks yet: put Ogg Vorbis files (*.ogg) into gamedata/savegames/{ServerManager.WorldName}/{BccPaths.FOLDER}/{BccAudio.FOLDER}/ and restart the server."), -1, 13));
 			} else {
 				menu.LocalStorage.SetAs("newtrack", 0);
 				menu.LocalStorage.SetAs("newname", "");
@@ -120,7 +120,7 @@ namespace ColonyCommands
 
 			List<KeyValuePair<string, AudioTrackSettings>> all = BccAudio.AllTracks.ToList();
 			UiManager.SectionHeader(menu, $"Tracks ({all.Count})");
-			menu.Items.Add(UiManager.Text(Style.Muted($"Folder: gamedata/savegames/{ServerManager.WorldName}/{BccAudio.FOLDER}/ - Ogg Vorbis files only, new files need a server restart."), -1, 12));
+			menu.Items.Add(UiManager.Text(Style.Muted($"Folder: gamedata/savegames/{ServerManager.WorldName}/{BccPaths.FOLDER}/{BccAudio.FOLDER}/ - Ogg Vorbis files only, new files need a server restart."), -1, 12));
 			state.Lists["tracks"] = all.Select(kvp => kvp.Key).ToList();
 			for (int i = 0; i < all.Count; i++) {
 				string id = all[i].Key;

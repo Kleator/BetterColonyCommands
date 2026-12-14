@@ -31,7 +31,7 @@ namespace ColonyCommands
 			BccSettingsManager.Load();
 			UiPreferences.Load();
 			BccAudio.Reload();
-			if (File.Exists(Path.Combine("gamedata", "savegames", ServerManager.WorldName, "announcements.json"))) {
+			if (File.Exists(BccPaths.ConfigFile("announcements.json"))) {
 				Announcements.Load();
 			}
 

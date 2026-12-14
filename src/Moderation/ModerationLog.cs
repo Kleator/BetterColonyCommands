@@ -8,7 +8,7 @@ using Steamworks;
 
 namespace ColonyCommands
 {
-	// gamedata/savegames/<world>/bcc-moderation-log.json - everything that happened to a player
+	// gamedata/savegames/<world>/modconfigs/bcc-moderation-log.json - everything that happened to a player
 	// that isn't already recorded elsewhere: kicks, mutes, unmutes, jail releases, unbans, roleplay
 	// bans, blocked colony names, killed colonists, admin changes from the player window and notes.
 	// Bans (banned-players-log.json) and jail sentences (jail log) keep their own files; the player
@@ -44,7 +44,7 @@ namespace ColonyCommands
 
 		static List<ModerationEvent> events = new List<ModerationEvent>();
 		static bool loadFailed;
-		static string FilePath => Path.Combine("gamedata", "savegames", ServerManager.WorldName, FILE_NAME);
+		static string FilePath => BccPaths.ConfigFile(FILE_NAME);
 
 		public static void Load()
 		{

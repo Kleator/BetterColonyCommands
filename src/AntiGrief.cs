@@ -47,7 +47,7 @@ namespace ColonyCommands {
 		const string CONFIG_EXAMPLE = "antigrief-config.example.json";
 		static string ConfigFilePath {
 			get {
-				return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, CONFIG_FILE));
+				return BccPaths.ConfigFile(CONFIG_FILE);
 			}
 		}
 
@@ -486,9 +486,18 @@ namespace ColonyCommands {
 		}
 
 
+		static Players.Player LastPunishedPlayer;
+		static int LastPunishedFrame = -1;
+
 		// track NPC killing
 		public static void OnNPCHit(NPC.NPCBase npc, ModLoader.OnHitData data)
 		{
+			if (config == null || npc == null || data == null) {
+				return;
+			}
+			if (ProtectColonist(npc, data)) {
+				return; // no damage: nothing to count
+			}
 			if (!IsKilled(npc, data) || !IsHitByPlayer(data.HitSourceType) || !(data.HitSourceObject is Players.Player)) {
 				return;
 			}
@@ -504,16 +513,26 @@ namespace ColonyCommands {
 				return;
 			}
 
+			// griefing: the colonist comes back for free at the banner and takes over its job (RespawnGriefedColonists)
+			ColonistRespawn.MarkKilledBy(npc, killer);
+
 			int kills;
 			if (!KillCounter.TryGetValue(killer, out kills)) {
 				kills = 0;
 			}
 			KillCounter[killer] = ++kills;
+			// a rocket blast can kill several colonists in the same frame: the kick or ban is done once for it
+			bool punishedThisFrame = killer == LastPunishedPlayer && UnityEngine.Time.frameCount == LastPunishedFrame;
 			ModerationLog.Add(killer, "Colonist killed", null, $"killed a colonist of '{TextHelper.StripRichText(npc.Colony?.Name ?? "?")}' at {npc.Position} (kill {kills} this session)");
 			Log.Write($"AntiGrief: NPC kill counted for {killer.Name}, total kills={kills} (jail>={config.NpcKillsJailThreshold}, kick>={config.NpcKillsKickThreshold}, ban>={config.NpcKillsBanThreshold}, validJail={JailManager.validJail})");
 
 			// ban
 			if (config.NpcKillsBanThreshold > 0 && kills >= config.NpcKillsBanThreshold) {
+				if (punishedThisFrame) {
+					return;
+				}
+				LastPunishedPlayer = killer;
+				LastPunishedFrame = UnityEngine.Time.frameCount;
 				Chat.SendToConnected($"{ChatColors.GetDisplayName(killer)} banned for killing too many colonists");
 				BlackAndWhitelisting.AddBlackList(killer.ID.SteamID.m_SteamID);
 				Players.Disconnect(killer);
@@ -532,6 +551,11 @@ namespace ColonyCommands {
 
 			// kick
 			} else if (config.NpcKillsKickThreshold > 0 && kills >= config.NpcKillsKickThreshold) {
+				if (punishedThisFrame) {
+					return;
+				}
+				LastPunishedPlayer = killer;
+				LastPunishedFrame = UnityEngine.Time.frameCount;
 				Chat.SendToConnected($"{ChatColors.GetDisplayName(killer)} kicked for killing too many colonists");
 				Players.Disconnect(killer);
 
@@ -559,11 +583,134 @@ namespace ColonyCommands {
 			return npc.health - data.ResultDamage <= 0;
 		}
 
-		static bool IsHitByPlayer(ModLoader.OnHitData.EHitSourceType hitSourceType)
+		// Explosive: the blast of a player's rocket (Better Modern Weapons reports it with the player as source)
+		internal static bool IsHitByPlayer(ModLoader.OnHitData.EHitSourceType hitSourceType)
 		{
 			return hitSourceType == ModLoader.OnHitData.EHitSourceType.PlayerClick ||
 				hitSourceType == ModLoader.OnHitData.EHitSourceType.PlayerProjectile ||
+				hitSourceType == ModLoader.OnHitData.EHitSourceType.Explosive ||
 				hitSourceType == ModLoader.OnHitData.EHitSourceType.Misc;
+		}
+
+
+		// ------------------------------------------------------------------ players safe from players
+		const double PROTECTION_NOTICE_SECONDS = 5.0;
+		static readonly Dictionary<Players.Player, double> LastProtectionNotice = new Dictionary<Players.Player, double>();
+
+		// No damage from player to player while one of the two stands in a protected area (config.PlayerProtection):
+		// the hit player can't be hurt there, and a player standing there can't hurt anybody (also not outside).
+		// Every weapon mod that reports its hits through the game's Players.TakeHit with the shooter as hit source is
+		// covered (Better Modern Weapons: shots, rockets and blasts). Own hits, monsters, falling etc. are not touched.
+		public static void OnPlayerHit(Players.Player player, ModLoader.OnHitData hit)
+		{
+			if (config == null || player == null || hit == null || hit.ResultDamage <= 0f) {
+				return;
+			}
+			Players.Player attacker = hit.HitSourceObject as Players.Player;
+			if (attacker == null || attacker == player) {
+				return;
+			}
+			if (BlockedByProtection(attacker, ProtectedAreaAt(new Pipliz.Vector3Int(player.PositionStanding)), ChatColors.GetDisplayName(player))) {
+				hit.ResultDamage = 0f;
+				hit.HitForce = null;
+			}
+		}
+
+		// The same rule for colonists (config.ProtectColonists): a player can't hurt a colonist that stands in a protected
+		// area, and a player standing in one can't hurt colonists anywhere. Returns true if the hit was stopped.
+		static bool ProtectColonist(NPC.NPCBase npc, ModLoader.OnHitData data)
+		{
+			if (!config.ProtectColonists || data.ResultDamage <= 0f) {
+				return false;
+			}
+			Players.Player attacker = data.HitSourceObject as Players.Player;
+			if (attacker == null || !BlockedByProtection(attacker, ProtectedAreaAt(npc.Position), "this colonist")) {
+				return false;
+			}
+			data.ResultDamage = 0f;
+			data.HitForce = null;
+			return true;
+		}
+
+		// true if the attacker or the target (targetArea) stands in a protected area; tells the attacker (every 5 s at most)
+		static bool BlockedByProtection(Players.Player attacker, string targetArea, string targetName)
+		{
+			string message;
+			if (targetArea != null) {
+				message = $"<color=yellow>{targetName} is protected here ({targetArea}) - no damage.</color>";
+			} else {
+				string attackerArea = ProtectedAreaAt(new Pipliz.Vector3Int(attacker.PositionStanding));
+				if (attackerArea == null) {
+					return false;
+				}
+				message = $"<color=yellow>You stand in a protected area ({attackerArea}) - you can't hurt anybody from here.</color>";
+			}
+			double now = Pipliz.Time.SecondsSinceStartDouble;
+			if (!LastProtectionNotice.TryGetValue(attacker, out double last) || now - last >= PROTECTION_NOTICE_SECONDS) {
+				LastProtectionNotice[attacker] = now;
+				if (attacker.ConnectionState == Players.EConnectionState.Connected) {
+					BccChat.Send(attacker, message);
+				}
+			}
+			return true;
+		}
+
+		public static void OnPlayerDisconnected(Players.Player player)
+		{
+			LastProtectionNotice.Remove(player);
+		}
+
+		// The protected area at pos that counts for config.PlayerProtection, or null.
+		// Spawn = the spawn area and the custom protected areas, claims = the banner areas.
+		public static string ProtectedAreaAt(Pipliz.Vector3Int pos)
+		{
+			EPlayerProtection mode = config == null ? EPlayerProtection.None : config.PlayerProtection;
+			if (mode == EPlayerProtection.None) {
+				return null;
+			}
+			if (mode == EPlayerProtection.SpawnOnly || mode == EPlayerProtection.SpawnAndClaims) {
+				int ox = (int)System.Math.Abs(pos.x - ServerManager.GetSpawnPoint().Position.x);
+				int oz = (int)System.Math.Abs(pos.z - ServerManager.GetSpawnPoint().Position.z);
+				if (ox <= config.SpawnProtectionRange && oz <= config.SpawnProtectionRange) {
+					return "spawn area";
+				}
+				foreach (CustomProtectionArea area in config.CustomAreas) {
+					if (area.Contains(pos)) {
+						return "protected area";
+					}
+				}
+			}
+			if (mode == EPlayerProtection.SpawnAndClaims || mode == EPlayerProtection.ClaimsOnly) {
+				Colony claim = ClaimAt(pos);
+				if (claim != null) {
+					return "claim of " + TextHelper.SafeName(claim.Name);
+				}
+			}
+			return null;
+		}
+
+		// The colony whose banner area (BannerProtectionRange, same shape as the block protection) contains pos.
+		static Colony ClaimAt(Pipliz.Vector3Int pos)
+		{
+			int range = config.BannerProtectionRange;
+			if (range < 0) {
+				return null;
+			}
+			Pipliz.Collections.Hashmap<ColonyGroupID, ColonyGroup>.ValueEnumerator groups = ServerManager.ColonyTracker.ColonyGroupsByID.GetValueEnumerator();
+			while (groups.MoveNext()) {
+				ColonyGroup group = groups.Current;
+				for (int i = 0; i < group.Colonies.Count; ++i) {
+					Colony colony = group.Colonies.GetAt(i);
+					for (int j = 0; j < colony.Banners.Count; ++j) {
+						Pipliz.Vector3Int banner = colony.Banners.GetAt(j).Position;
+						if (System.Math.Abs(pos.x - banner.x) <= range && System.Math.Abs(pos.z - banner.z) <= range &&
+							(!config.ProtectionIncludesHeightCheck || System.Math.Abs(pos.y - banner.y) <= range)) {
+							return colony;
+						}
+					}
+				}
+			}
+			return null;
 		}
 
 		// check colonist limit (total colonists per player)

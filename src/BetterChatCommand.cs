@@ -63,13 +63,19 @@ namespace ColonyCommands
 		public static Dictionary<string, ChatColorSpecification> Colors = new Dictionary<string, ChatColorSpecification>();
 		public static string Format = DefaultFormat;
 
+		// the name above a player's head (what other players see) in the chat look - see NameTags
+		public static bool NameTags = true;
+		// template for it; empty = Format without {message} (and the separator before it)
+		public const string DefaultNameTagFormat = "{rolename:top} {name} {rp}";
+		public static string NameTagFormat = DefaultNameTagFormat;
+
 		// preserves the exact look of the old hardcoded "{Name}{Prefix}> {Text}" assembly by default
 		const string DefaultFormat = "{name}{rolename:top}{rp}: {message}";
 
 		const string CONFIG_FILE = "chatcolors.json";
 		private static string ConfigFilePath {
 			get {
-				return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, CONFIG_FILE));
+				return BccPaths.ConfigFile(CONFIG_FILE);
 			}
 		}
 
@@ -232,7 +238,7 @@ namespace ColonyCommands
 					if (!string.IsNullOrEmpty(kvp.Value.RpMarker)) g["RpMarker"] = kvp.Value.RpMarker;
 					groups[kvp.Key] = g;
 				}
-				JObject root = new JObject { ["Format"] = Format, ["Groups"] = groups };
+				JObject root = new JObject { ["Format"] = Format, ["NameTags"] = NameTags, ["NameTagFormat"] = NameTagFormat ?? "", ["Groups"] = groups };
 				if (File.Exists(ConfigFilePath)) {
 					File.Copy(ConfigFilePath, ConfigFilePath + ".bak", true);
 				}
@@ -240,6 +246,7 @@ namespace ColonyCommands
 			} catch (Exception e) {
 				Log.WriteError($"Could not save {CONFIG_FILE}: {e.Message}");
 			}
+			ColonyCommands.NameTags.CheckSoon();
 		}
 
 		// colored name + top-role tag, for reuse anywhere else in the mod that prints a player's name
@@ -257,7 +264,55 @@ namespace ColonyCommands
 
 		public static string RenderFormat(List<string> matchedGroups, string topKey, string bottomKey, string name, string rp, string message)
 		{
-			return PlaceholderPattern.Replace(Format, delegate(Match m) {
+			return Render(Format, matchedGroups, topKey, bottomKey, name, rp, message);
+		}
+
+		// the name above the player's head: NameTagFormat (or the chat line without the message) with the player's
+		// role tags, name color and RP marker - exactly the parts of his chat line
+		public static string RenderNameTag(Players.Player player)
+		{
+			List<string> matched = GetMatchedGroupKeys(player);
+			string topKey = matched.Count > 0 ? matched[0] : null;
+			string bottomKey = matched.Count > 0 ? matched[matched.Count - 1] : null;
+			string name = TextHelper.SafeName(player.Name);
+			string unusedText = "";
+			ApplyNameAndTextColor(topKey, ref name, ref unusedText);
+			string rp = RoleplayManager.IsRoleplaying(player) ? "<color=yellow>[RP]</color>" : "";
+			// placeholders that are empty for this player leave no double or outer spaces
+			return MultipleSpaces.Replace(Render(NameTagTemplate(), matched, topKey, bottomKey, name, rp, ""), " ").Trim();
+		}
+
+		public static string NameTagTemplate()
+		{
+			return string.IsNullOrWhiteSpace(NameTagFormat) ? WithoutMessage(Format) : NameTagFormat;
+		}
+
+		static readonly Regex MultipleSpaces = new Regex(" {2,}");
+		static readonly Regex MessagePlaceholder = new Regex(@"\{\s*message\s*\}", RegexOptions.IgnoreCase);
+		const string Separators = " \t:>-|\u00BB=";
+
+		// "{rolename:top}{name}{rp}: {message}" -> "{rolename:top}{name}{rp}": the placeholder and the separators
+		// around it go, a ">" that closes a rich text tag ("</color>") stays
+		public static string WithoutMessage(string template)
+		{
+			string t = MessagePlaceholder.Replace(template ?? "", "");
+			int end = t.Length;
+			while (end > 0 && Separators.IndexOf(t[end - 1]) >= 0) {
+				if (t[end - 1] == '>' && t.LastIndexOf('<', end - 1) > (end >= 2 ? t.LastIndexOf('>', end - 2) : -1)) {
+					break;
+				}
+				end--;
+			}
+			int start = 0;
+			while (start < end && Separators.IndexOf(t[start]) >= 0) {
+				start++;
+			}
+			return t.Substring(start, end - start);
+		}
+
+		static string Render(string template, List<string> matchedGroups, string topKey, string bottomKey, string name, string rp, string message)
+		{
+			return PlaceholderPattern.Replace(template ?? "", delegate(Match m) {
 				string kw = m.Groups["kw"].Value.ToLowerInvariant();
 				string arg = m.Groups["arg"].Success ? m.Groups["arg"].Value.Trim() : null;
 				switch (kw) {
@@ -300,17 +355,27 @@ namespace ColonyCommands
 
 				JProperty formatProperty = null;
 				JProperty groupsProperty = null;
+				JProperty nameTagsProperty = null;
+				JProperty nameTagFormatProperty = null;
 				foreach (JProperty prop in root.Properties()) {
 					if (formatProperty == null && string.Equals(prop.Name, "Format", StringComparison.OrdinalIgnoreCase)) {
 						formatProperty = prop;
 					} else if (groupsProperty == null && string.Equals(prop.Name, "Groups", StringComparison.OrdinalIgnoreCase)) {
 						groupsProperty = prop;
+					} else if (nameTagsProperty == null && string.Equals(prop.Name, "NameTags", StringComparison.OrdinalIgnoreCase)) {
+						nameTagsProperty = prop;
+					} else if (nameTagFormatProperty == null && string.Equals(prop.Name, "NameTagFormat", StringComparison.OrdinalIgnoreCase)) {
+						nameTagFormatProperty = prop;
 					}
 				}
 
 				Format = (formatProperty != null && formatProperty.Value.Type == JTokenType.String)
 					? formatProperty.Value.Value<string>()
 					: DefaultFormat;
+				NameTags = nameTagsProperty == null || nameTagsProperty.Value.Type != JTokenType.Boolean || nameTagsProperty.Value.Value<bool>();
+				NameTagFormat = (nameTagFormatProperty != null && nameTagFormatProperty.Value.Type == JTokenType.String)
+					? nameTagFormatProperty.Value.Value<string>()
+					: DefaultNameTagFormat;
 
 				JObject groupsObject;
 				if (groupsProperty != null && groupsProperty.Value is JObject explicitGroups) {
@@ -318,7 +383,7 @@ namespace ColonyCommands
 				} else {
 					groupsObject = new JObject();
 					foreach (JProperty prop in root.Properties()) {
-						if (prop == formatProperty || prop == groupsProperty) {
+						if (prop == formatProperty || prop == groupsProperty || prop == nameTagsProperty || prop == nameTagFormatProperty) {
 							continue;
 						}
 						groupsObject[prop.Name] = prop.Value;

@@ -35,7 +35,7 @@ namespace ColonyCommands
 
 		static string ConfigFilePath {
 			get {
-				return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, "announcements.json"));
+				return BccPaths.ConfigFile("announcements.json");
 			}
 		}
 

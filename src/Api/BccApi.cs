@@ -15,8 +15,9 @@ namespace ColonyCommands
 	// See Dev\_Wissensbasis\06_BCC-API.md for the full guide.
 	public static class BccApi
 	{
-		// Bumped when methods are added. 1 = first version (BCC 1.1.0), 2 = audio sources (BCC 1.2.0).
-		public const int ApiVersion = 2;
+		// Bumped when methods are added. 1 = first version (BCC 1.1.0), 2 = audio sources (BCC 1.2.0),
+		// 3 = settings sections of other mods in the configuration window (BCC 1.3.0).
+		public const int ApiVersion = 3;
 
 		public static int GetApiVersion() => ApiVersion;
 
@@ -156,6 +157,29 @@ namespace ColonyCommands
 			BccAudio.Changed(def, before, null);
 			return true;
 		}
+
+		// ------------------------------------------------------------------ settings sections (API 3)
+
+		// Adds a section of another mod to the admin configuration window (/config). target returns the mod's
+		// settings object: its public fields are edited like BCC's own sections - bool (tick box), enum (drop-down),
+		// int, long, float, double, string, List<string>, List<int>, Dictionary<string,int> and
+		// Dictionary<string,double> ("key=value, ..."). A [System.ComponentModel.Description] on a field is shown
+		// below it. save is called after the window wrote a change into the object (the mod saves its file there).
+		// info (may be null) returns a status line shown above the fields. file is only shown (e.g.
+		// "modconfigs/my-mod.json"). The same key registered again replaces the section. Returns false if key,
+		// title or target is missing. Who may open it: the same permission as BCC's own configuration.
+		public static bool RegisterSettingsSection(string modName, string key, string title, string file, Func<object> target, Action save, Func<string> info)
+		{
+			return UiConfigPages.RegisterExternal(modName, key, title, file, target, save, info);
+		}
+
+		public static bool RegisterSettingsSection(string modName, string key, string title, string file, Func<object> target, Action save)
+		{
+			return RegisterSettingsSection(modName, key, title, file, target, save, null);
+		}
+
+		// Keys ("mod:<key>") of the sections other mods registered, e.g. for a self test.
+		public static string[] GetSettingsSectionKeys() => UiConfigPages.ExternalKeys();
 
 		// ------------------------------------------------------------------ text helpers
 

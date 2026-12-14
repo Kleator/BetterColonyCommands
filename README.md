@@ -24,9 +24,15 @@ This is a maintained continuation of Colony Commands, originally by Adrenalynn a
 - Rebuilt against the current Colony Survival server API and cleaned up for modern saves.
 - Added a transport compatibility fallback so rail, elevator and glider interaction still works on current game versions.
 - Kept smart quarter block placement intact by reserving clicks only for actual transport targets.
-- Default anti-grief config is generated directly in the savegame if no config exists yet.
+- Default anti-grief config is generated in the world's `modconfigs` folder if no config exists yet.
 - The anti-grief join notice is delayed and also shown as a small popup because the game chat can remain collapsed on join.
 - Set `ShowJoinPopup` to `false` in `antigrief-config.json` if you only want the chat line, and `ShowJoinChatMessage` to `false` (or untick it in `/bcconfig` → Anti-Grief & server) to send no "Anti-Grief protection enabled" chat line to anyone.
+
+## Files (config and data) - since 1.3.0
+
+All config and data files of this mod are in the world's **`modconfigs`** folder: `gamedata/savegames/<world>/modconfigs/` - one folder for the configs of all mods, so the world folder stays tidy (the mod folder itself is replaced by Workshop updates, so nothing is kept there). Example: `gamedata/savegames/MyWorld/modconfigs/antigrief-config.json`. The folder is created at the first start. The game's own files - `permissiongroups.json`, `permissionusers.json`, `worldconfig.json`, the world data - stay in the world folder where the game expects them.
+
+**Coming from 1.2.0 or older** (files loose in the world folder): nothing to do. At the first start with 1.3.0 - before anything is read - every file of this mod is moved into `modconfigs/` automatically (`antigrief-config.json`, `bcc-*.json`, `chatcolors.json`, `blacklistedwords.json`, `announcements.json`, `jail-*.json`, `travelpaths.json`, `playeractivity.json`, `banned-players-log.json`, `roleplay-banned.json`, `war-permissions-to-restore.json`, the self test files, each with its `.bak`, and the folders `bcc-audio/` and `bcc-permission-backups/`); the server log lists what was moved. Afterwards only `modconfigs/` has them: old files whose content is already in `modconfigs/` (copied over earlier) are removed from the world folder. A file in `modconfigs/` with other content is never overwritten - it wins, and the old one is kept in `modconfigs/migrated-old/`. Later starts find nothing left to move. Going back to an older version: move the files back into the world folder first, older versions don't look in `modconfigs/`.
 
 ## Anti-Grief
 
@@ -36,12 +42,21 @@ Both values can be adjusted.
 Furthermore players are auto-**jailed** if they kill more than 2 foreign colonists, auto-**kicked** if killing more than 5 and auto-**banned** if they kill more than 6 foreign colonists.
 Those values can be configured in the config file, set them to 0 to disable the feature.
 
+**Players in protected areas can't be hurt by other players - and can't hurt them** (since 1.3.0, `PlayerProtection` in *antigrief-config.json* or `/bcconfig` → Anti-grief):
+- `SpawnAndClaims` (default): the spawn area, custom protected areas and every claim (banner area).
+- `SpawnOnly`: the spawn area and custom protected areas. `ClaimsOnly`: only claims. `None`: no protection, every player can hurt every player everywhere (and colonists, see below).
+- The rule works both ways: as soon as one of the two players stands in a protected area, the hit does no damage - also when the attacker stands outside and shoots in, and when a player inside shoots out. Covers every kind of player hit (shots, clicks, rocket and grenade blasts of weapon mods such as Better Modern Weapons). The attacker gets a short chat notice (at most every 5 seconds).
+- Monsters still hurt everybody everywhere, and your own hits (your own rocket blast) still hurt you.
+- `ProtectColonists` (default off): the same rule for colonists - a colonist in a protected area takes no damage from players, and a player standing in a protected area hurts no colonist anywhere. Monsters and colony guards are not affected.
+
+**Killed colonists come back** (since 1.3.0, `RespawnGriefedColonists`, default on): a colonist killed by a foreign player (not an owner of the colony, no war on both sides) comes back for free at the closest banner of its colony right away and takes over the job the dead one had (if no other colonist took it in the meantime) - griefing doesn't weaken the colony. The owners get a chat notice. The kill still counts for jail / kick / ban.
+
 Players are also able to whitelist friends by writing **/antigrief banner [friendly-player-name]** in chat - the friend may then build on all of your claims (banner areas) - or, per claim and with a window, with **Manage Permission** (see "Trust on Claims" below).
 
 Last but not least players with master permission **mods.scarabol.antigrief** are able to define custom protected areas.
 Use **/antigrief area 10 10** to restrict regular players from changing blocks in an area 10 blocks around your current position.
 
-To **disable anti-grief** in case you play with friends only, just set the protection ranges in the *antigrief-config.json* file in your savegame folder to *-1* each. The message on joining the server will still show up, but it has no effect then.
+To **disable anti-grief** in case you play with friends only, just set the protection ranges in the *antigrief-config.json* file in your world's `modconfigs` folder to *-1* each. The message on joining the server will still show up, but it has no effect then.
 
 ## Activity-Tracker
 
@@ -51,12 +66,12 @@ Use **/lastseen [playername]** to view the timestamp for a player.
 
 Use **/top time** to view a top ranking with the most time played.
 
-If a tracked gap since a player's last recorded activity would add more than 24 hours of playtime in one go, it's discarded (logged as a warning) instead of being added - this guards against implausible totals from a connection that dropped mid-load or similar, rather than crediting a stale timestamp as played time. This only prevents *future* bad gaps; an already-corrupted total in `playeractivity.json` needs a manual edit (that file lives at `gamedata/savegames/<worldname>/playeractivity.json`).
+If a tracked gap since a player's last recorded activity would add more than 24 hours of playtime in one go, it's discarded (logged as a warning) instead of being added - this guards against implausible totals from a connection that dropped mid-load or similar, rather than crediting a stale timestamp as played time. This only prevents *future* bad gaps; an already-corrupted total in `playeractivity.json` needs a manual edit (that file lives at `gamedata/savegames/<worldname>/modconfigs/playeractivity.json`).
 
 ## Announcements
 
 This mods adds a welcome message and automatic announcements to the game.
-See *announcements.example.json* and place it in your savegame folder, like */gamedata/savegames/mysavegamename/announcements.json* to activate them.
+See *announcements.example.json* and place it in your world's `modconfigs` folder, like */gamedata/savegames/mysavegamename/modconfigs/announcements.json* to activate them.
 
 ## Colonists Cap
 
@@ -131,7 +146,7 @@ A player needs to be at an active colony with colonists to start wars.
 
 <dl>
 <dt>Configurable Settings</dt>
-<dd>After the first start a new file jail-config.json will be generated at the world save directory (gamedate/savegames/&lt;worldname&gt;).</dd>
+<dd>After the first start a new file jail-config.json will be generated in the world's modconfigs folder (gamedata/savegames/&lt;worldname&gt;/modconfigs).</dd>
 <dd>defaultJailTime: 5 Minutes, can be adjusted to any value</dd>
 <dd>graceEscapeAttempts: 3. Number of escape attempts after which additional jail time is added. Set to 0 to disable.</dd>
 <dd>protection-ranges.json contains a new entry NpcKillsJailThreshold, similar to kick and ban thresholds. If unwanted, set the value higher than the kick threshold to disable jailing as punishment option.</dd>
@@ -144,7 +159,7 @@ A player needs to be at an active colony with colonists to start wars.
 
 Use **/setcolonyname {new name}** to rename the colony whose banner is closest to you, regardless of ownership. Requires permission **mods.scarabol.commands.setcolonyname**.
 
-If **blacklistedwords.json** exists in the world save directory (see blacklistedwords.example.json), colony names are checked every ~10 seconds against it. A newly placed banner with a blacklisted name is renamed to the game's own default (`{OwnerName}'s Colony`); an existing colony renamed to a blacklisted name is reverted to its previous name. The owner is warned in chat either way. This is a moderation net, not a hard block - repeatedly trying to dodge it with special characters risks the colony being purged by staff.
+If **blacklistedwords.json** exists in the world's `modconfigs` folder (see blacklistedwords.example.json), colony names are checked every ~10 seconds against it. A newly placed banner with a blacklisted name is renamed to the game's own default (`{OwnerName}'s Colony`); an existing colony renamed to a blacklisted name is reverted to its previous name. The owner is warned in chat either way. This is a moderation net, not a hard block - repeatedly trying to dodge it with special characters risks the colony being purged by staff.
 
 If the replacement name would itself still be blacklisted - e.g. `{OwnerName}'s Colony` when the player's own name contains a blacklisted word - a generic `Colony {id}` name (which can never match a word-based rule) is used instead, so a bad player name can't produce a permanently-stuck bad colony name.
 
@@ -204,6 +219,26 @@ Placeholders available in **Format**:
 
 A role tag only shows up for a player who actually has the matching **`mods.scarabol.commands.betterchat.<groupname>`** permission granted (via your permission groups config) - adding an entry to `chatcolors.json`'s `Groups` only defines its look, it doesn't grant it to anyone. A player with none of the configured groups sees empty tag placeholders (just `{name}{rp}> {message}`).
 
+### Name tags above the head - since 1.3.0
+
+The name other players see above a player's head shows the role tag of his highest role and the `[RP]` marker, like his chat line - as plain text: the game shows the name tag without colors (rich text tags would appear as text), so they are left out. Two more top-level keys in **chatcolors.json** (also in `/bcconfig` → *Chat line and name tag format*):
+
+```json
+{
+	"Format": "{rolename:top}{name}{rp}: {message}",
+	"NameTags": true,
+	"NameTagFormat": "{rolename:top} {name} {rp}",
+	"Groups": {
+		"god": { "prefix": "[Owner]", "prefixcolor": "red", "name": "orange" }
+	}
+}
+```
+
+- `NameTags` (default `true`): `false` = the game's plain names.
+- `NameTagFormat`: template for the name tag - same placeholders as `Format`, without `{message}`. Default `{rolename:top} {name} {rp}`: with the file above a god shows `[Owner] Kleator`; placeholders that are empty for a player leave no double spaces. Empty = `Format` without `{message}` and the separator before it (here `[Owner]Kleator`).
+- Like the chat line, the tag shows the player's **highest** role; `{rolename:bottom}` or `{rolename:<role>}` add further role tags.
+- No client mod needed: the server puts the names into the clients' name table. A client sets the name above a player once, when it first sees him - a change (roles, colors, format, `/rp`) shows the next time that player comes into sight: after joining, or after being out of sight (more than 150 blocks away for 5 seconds).
+
 ## Windows (UI) - since 1.1.0
 
 Everything works in chat **and** in windows (server popups - no client mod needed).
@@ -239,9 +274,9 @@ Everything works in chat **and** in windows (server popups - no client mod neede
 
 - All roles (the game's permission groups) as a **tree**: a role inherits every permission of the roles below it (multi-level). The structure is read from the existing `permissiongroups.json`; on the first change the game's default file is copied into the world folder. The game's permissions are reloaded after every change, a backup is kept as `.bak`.
 - **Create** a role (optionally placed under a role and inheriting from another), **delete** it (with confirmation, not the default role), choose the **default role** for new players.
-- **Safe from game updates**: a copy of the permission groups and the game version it belongs to is kept in the world folder (`bcc-permissiongroups-backup.json`). If a game update resets `permissiongroups.json` (some hosts put the game's default `gamedata/settings/permissiongroups.json` back), the last state is restored at the next start as the world's own `permissiongroups.json` and the permissions are reloaded before anyone joins; the reset file is kept in `bcc-permission-backups/` and admins get a chat notice. Changes made without a game update (role editor, file edits) simply renew the backup. `/bcconfig` → **Permission groups backup** shows the status and switches it off (`Permissions.RestoreGroupsAfterGameUpdate`, `Permissions.KeepBackups`).
+- **Safe from game updates**: a copy of the permission groups and the game version it belongs to is kept in the world's `modconfigs` folder (`bcc-permissiongroups-backup.json`). If a game update resets `permissiongroups.json` (some hosts put the game's default `gamedata/settings/permissiongroups.json` back), the last state is restored at the next start as the world's own `permissiongroups.json` and the permissions are reloaded before anyone joins; the reset file is kept in `modconfigs/bcc-permission-backups/` and admins get a chat notice. Changes made without a game update (role editor, file edits) simply renew the backup. `/bcconfig` → **Permission groups backup** shows the status and switches it off (`Permissions.RestoreGroupsAfterGameUpdate`, `Permissions.KeepBackups`).
 - **Who has a role** is read from the game's live data exactly like the chat role tag sees it: roles in the player's entry, the **default role** (players without an entry, and players whose entry the game created as a copy of the default role - the game copies its permissions instead of its name), and roles held **through a higher role** ("through ...", no Add/Remove button - change the higher role). Each role page lists these players (recently online first, up to `Ui.MaxLinesPerPage`), the player page shows "Add" only for roles the player really doesn't have. A role can't be added twice; "Remove" takes every copy away (for the default role also the copied permissions). Duplicate roles in `permissionusers.json` are cleaned up at start and when a player joins.
-- **Test** a role (button in the role list and on each role page, or `/roletest {role}`): your roles are saved, you get only that role for 2 minutes and then your own roles back automatically. You are told in chat right after the switch; `/roletest end` (or "End test now" in the window) stops early and always works, even if the tested role may not manage roles. The saved roles are in the world's `bcc-roletests.json` before anything changes, so they also come back after a disconnect, when the server stops, and after a crash at the next start. Own permissions (not from a role) stay active during the test.
+- **Test** a role (button in the role list and on each role page, or `/roletest {role}`): your roles are saved, you get only that role for 2 minutes and then your own roles back automatically. You are told in chat right after the switch; `/roletest end` (or "End test now" in the window) stops early and always works, even if the tested role may not manage roles. The saved roles are in `modconfigs/bcc-roletests.json` before anything changes, so they also come back after a disconnect, when the server stops, and after a crash at the next start. Own permissions (not from a role) stay active during the test.
 - Each role has its own page: **rename** (updated everywhere - other roles, players in `permissionusers.json`, `betterchat.<role>` and `permissions.setgroup.<role>` permissions, `chatcolors.json`, `jail-config.json`, Pytonia Automation, home limits), **chat formatting** (tag, tag color, name color, message color; the role gets the `betterchat.<role>` permission automatically, chat priority follows the tree), **inheritance** in both directions (loops are refused), **players** with the role (add/remove), **own permissions** (add by name or pick from every known permission with its mod), **Pytonia Automation values** (online hours, time based exclusion, homes, max colonies) or the home limit.
 
 ## Player Moderation - since 1.1.0
@@ -278,7 +313,7 @@ Next to **Manage Owners** in the game's Colony tab every owner gets a **Manage P
 
 Admins place music and sounds in the world - lobby music at the spawn, a bell in the village, ambience in a cave. Window **/audio** (also `/bcconfig` → *Audio sources*), permission `mods.scarabol.commands.audio`.
 
-**Tracks** are the Ogg Vorbis files (`*.ogg`, the game's audio format - convert mp3/wav e.g. with Audacity) in the world folder `gamedata/savegames/<world>/bcc-audio/`. Put files there and restart the server; every file becomes a track named after it. Other formats (mp3, wav, m4a, flac, ...) can't be played by the game - the window lists them with how to convert them (e.g. `ffmpeg -i song.wav -c:a libvorbis -q:a 5 song.ogg`; best source: WAV). Every player downloads all files once when joining (cached afterwards), so keep them small (mono, 96-128 kbit/s) - the window shows the total size. Per track: which volume slider of the players applies (*Ambient*, *Effects* or *Master*) and how it is loaded (tracks over 5 minutes are streamed from disk, shorter ones kept compressed in memory) - takes effect after a restart.
+**Tracks** are the Ogg Vorbis files (`*.ogg`, the game's audio format - convert mp3/wav e.g. with Audacity) in the world's folder `gamedata/savegames/<world>/modconfigs/bcc-audio/`. Put files there and restart the server; every file becomes a track named after it. Other formats (mp3, wav, m4a, flac, ...) can't be played by the game - the window lists them with how to convert them (e.g. `ffmpeg -i song.wav -c:a libvorbis -q:a 5 song.ogg`; best source: WAV). Every player downloads all files once when joining (cached afterwards), so keep them small (mono, 96-128 kbit/s) - the window shows the total size. Per track: which volume slider of the players applies (*Ambient*, *Effects* or *Master*) and how it is loaded (tracks over 5 minutes are streamed from disk, shorter ones kept compressed in memory) - takes effect after a restart.
 
 **Sources** (`bcc-audio.json`) are placed at your position (`/audio add <track> [name]` or *Add here* in the window) and have these settings - all changeable at any time, live:
 
@@ -350,12 +385,13 @@ api?.GetMethod("RegisterCommandEx")?.Invoke(null, new object[] {
 
 - Also: `RegisterCommand(mod, command, description, permission[, usage])`, `RegisterPermission(mod, permission, description)`, `CanUseCommand`, `HasOpenPermission`, economy (`IsEconomyEnabled`, `GetEconomyBackend`, `GetCurrencyName`, `FormatMoney`, `GetBalance`, `AddBalance`, `TryRemoveBalance`, `SetBalance`, `TryTransfer`), `ShowOutputWindow(player, title, lines)`, `UsesWindowFor`, `StripRichText`, `SafeName`, `FormatRole`.
 - **Automatic discovery**: any static class named `*CommandRegistry` with a static `All` (or `Commands`) collection whose items have `CommandText` (or `Command`), `Description`, `Permission` (and optionally `Usage`) is read automatically - all Pytonia mods already work this way.
+- **Settings in the configuration window** (API version 3, since 1.3.0): `RegisterSettingsSection(modName, key, title, file, Func<object> target, Action save, Func<string> info)` adds a section "<title> (<mod>)" to `/bcconfig`. The public fields of the object `target` returns are edited like BCC's own (bool, enum, int, long, float, double, string, `List<string>`, `List<int>`, `Dictionary<string,int>`, `Dictionary<string,double>`); a `[System.ComponentModel.Description]` on a field is shown below it. `save` is called after a change, `info` (may be null) returns a status line. Check `GetApiVersion() >= 3` or look the method up with its parameter types. Example: Pytonia Starter-Kit.
 - The old way (writing into the private `ColonyCommands.HelpCommand.commandPermissionList` dictionary via reflection) keeps working.
 - **Mods without any of that** (e.g. MapMod) are still listed: their chat command handler (`IChatCommand.TryDoCommand`) is read once and every `/command` text it compares with becomes a command of that mod, with the sentence of the mod's `modInfo.json` description that names the command as description. Registering through `BccApi` or a registry is better - it gives every command a description and usage.
 
 ## Self Test (server admins / developers)
 
-Put a file `bcc-selftest.txt` into the world folder (`gamedata/savegames/<world>/`). 20 seconds after the world loaded, Better Colony Commands runs internal checks, builds every window, executes each line of the file as a chat command of the server (output captured) and writes everything to `bcc-selftest-result.txt`; the request file is renamed to `bcc-selftest.done.txt`. Lines starting with `#` are comments. Test helpers: `!as <player> | <command>` (run as that player, also offline), `!ui <player> | <help|cmd /x|mods|mod <name>|perms|config|configsection <key>|settings>` (lists the window's elements and buttons), `!findcolony <name>`, `!ledger`, `!tradercoins`, `!addtradercoins <n>`, `!autosave`, `!quit`, `!audio [status|fire <source>|stop <source>|sim <x> <y> <z> <seconds> [source to fire]]` (`sim`: an imaginary listener at that position, every audio packet it would get is listed and checked against the registered clips).
+Put a file `bcc-selftest.txt` into the world's `modconfigs` folder (`gamedata/savegames/<world>/modconfigs/`; one put into the world folder itself is moved there at start). 20 seconds after the world loaded, Better Colony Commands runs internal checks (including where its files are and the move into `modconfigs/` on a test folder), builds every window, executes each line of the file as a chat command of the server (output captured) and writes everything to `modconfigs/bcc-selftest-result.txt`; the request file is renamed to `bcc-selftest.done.txt`. Lines starting with `#` are comments. Test helpers: `!pvp` (player protection: real hits between two players at the spawn, in a claim and in the wilderness for every `PlayerProtection` mode, colonists, monsters, own hits - positions, health and settings are restored), `!respawn` (a foreign player kills colonists: free replacement at the banner, job taken over, none for an owner's own kill or with the option off - kills colonists of the test world), `!nametag <player>` (the player's name tag and when it is sent: styled once, unchanged not again, changed format, after joining, switched off), `!as <player> | <command>` (run as that player, also offline), `!ui <player> | <help|cmd /x|mods|mod <name>|perms|config|configsection <key>|settings>` (lists the window's elements and buttons), `!findcolony <name>`, `!ledger`, `!tradercoins`, `!addtradercoins <n>`, `!autosave`, `!quit`, `!audio [status|fire <source>|stop <source>|sim <x> <y> <z> <seconds> [source to fire]]` (`sim`: an imaginary listener at that position, every audio packet it would get is listed and checked against the registered clips).
 Note: on a server started with network type LocalHost every player counts as RCON-authenticated and has all permissions - use a Steam network type to test permissions.
 
 ## All Commands
@@ -491,6 +527,7 @@ Note: on a server started with network type LocalHost every player counts as RCO
 * download a compatible release ZIP or build from source code
 * place the unzipped `BetterColonyCommands` folder inside your *Colony Survival/gamedata/mods/* directory
 * the installed mod folder must contain `ColonyCommands.dll`, `modInfo.json`, `README.md`, `LICENSE`, `preview.png`, and the example JSON config files
+* the config and data files are created in the world's `gamedata/savegames/<world>/modconfigs/` folder (see *Files* above) - copy an example file there without the `.example` part to use it
 
 ## Building
 

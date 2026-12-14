@@ -19,7 +19,7 @@ namespace ColonyCommands
 {
 	// Audio sources placed in the world by admins (lobby music at the spawn, bells, ambience ...).
 	//
-	// Tracks: every Ogg Vorbis file in gamedata/savegames/<world>/bcc-audio/. They are registered with
+	// Tracks: every Ogg Vorbis file in gamedata/savegames/<world>/modconfigs/bcc-audio/. They are registered with
 	// the game's audio system at server start - before the game builds its audio table - in every
 	// range step (Positional) and volume step, so a source's volume and range can change at any time
 	// without a restart (the game itself can't change the volume of a playing clip). Every client
@@ -81,9 +81,8 @@ namespace ColonyCommands
 		public static bool IsActive => registered;
 		public static List<AudioSourceDef> Sources => data.Sources;
 		public static AudioEngineConfig EngineConfig => engine.Config;
-		static string WorldDir => Path.Combine("gamedata", "savegames", ServerManager.WorldName);
-		public static string FolderPath => Path.Combine(WorldDir, FOLDER);
-		static string FilePath => Path.Combine(WorldDir, FILE_NAME);
+		public static string FolderPath => Path.Combine(BccPaths.ConfigFolder, FOLDER);
+		static string FilePath => BccPaths.ConfigFile(FILE_NAME);
 
 		// ------------------------------------------------------------------ registration (before the game's audio table)
 
@@ -259,7 +258,7 @@ namespace ColonyCommands
 		{
 			AudioEngineConfig c = engine.Config;
 			// relative to the server folder (the game resolves it with Path.GetFullPath)
-			string path = string.Join("/", "gamedata", "savegames", ServerManager.WorldName, FOLDER, t.File);
+			string path = string.Join("/", "gamedata", "savegames", ServerManager.WorldName, BccPaths.FOLDER, FOLDER, t.File);
 			Packets.AudioMapping.EGroupType group = ParseGroup(t.Group);
 			ECachedFileType type = FileTypeFor(t);
 			List<AudioManager.AudioPatch> list = new List<AudioManager.AudioPatch>();

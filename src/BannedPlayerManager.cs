@@ -13,7 +13,7 @@ namespace ColonyCommands {
 
 		private const string CONFIG_FILE = "banned-players-log.json";
 		private static string ConfigFilePath { get {
-			return Path.Combine(Path.Combine("gamedata", "savegames"), Path.Combine(ServerManager.WorldName, CONFIG_FILE)); }
+			return BccPaths.ConfigFile(CONFIG_FILE); }
 		}
 		public static List<BanLogRecord> banLogs = new List<BanLogRecord>();
 

@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.3.0
+
+### New: anti-grief for players and colonists
+- **Players in protected areas can't be hurt by other players, and can't hurt them** - `PlayerProtection` in `antigrief-config.json` (also in `/bcconfig` → Anti-grief as a drop-down): `SpawnAndClaims` (default - spawn area, custom protected areas and claims), `SpawnOnly` (spawn and custom areas), `ClaimsOnly` (banner areas) or `None` (no protection: everybody can be hurt by every player everywhere, players and colonists). As soon as one of the two stands in a protected area the hit does no damage, also when the attacker is outside. Shots, clicks and blasts of weapon mods (Better Modern Weapons rockets and grenades) are covered; monsters and own hits are not affected. The attacker gets a chat notice at most every 5 seconds.
+- `ProtectColonists` (default off): the same rule for colonists - no damage from players to a colonist in a protected area, and none from a player standing in one. Monsters and guards are not affected.
+- **Killed colonists come back** (`RespawnGriefedColonists`, default on): a colonist killed by a foreign player (not an owner, no war on both sides) comes back for free at the closest banner of its colony and takes over the dead one's job, if it is still free - griefing no longer weakens the attacked colony. The owners get a chat notice; the kill still counts for jail / kick / ban.
+- A colonist killed by a player's rocket or grenade blast (hit type Explosive) now counts as killed by that player; a blast that kills several colonists kicks or bans the player only once.
+- `/bcconfig` shows settings with a fixed list of choices as a drop-down.
+- Self test: `!pvp`, `!respawn`.
+
+### New: role tags in the name above the head
+- **The name above a player's head** (what other players see) now shows the role tag of the player's highest role, like his chat line, and the `[RP]` marker - e.g. `[Owner] Kleator` instead of `Kleator`. No client mod needed. Plain text: the game shows the name tag without rich text (tags would appear as text), so colors and other tags (`<color>`, `<b>`) are left out.
+- `NameTagFormat` in `chatcolors.json` (also in `/bcconfig` → *Chat line and name tag format*): template with the same placeholders as `Format`, without `{message}` - default `{rolename:top} {name} {rp}` (role tag, space, name); placeholders that are empty for a player leave no double spaces. Empty = the chat line `Format` without `{message}` and the separator before it.
+- `NameTags` (default on): off = the game's plain names (sent to everybody right away).
+- How: the server puts the names into the clients' name table (the game's `SetNetworkedName` packet) - for a joining player right after the game's list, and a joining player's own name to everybody before his first position goes out and again 1 and 5 seconds after joining (after the game's Steam name packet). Changed names (roles, colors, format, `/rp`) go out within 2 seconds.
+- A client sets the name above a player once, when it first sees him: a change shows the next time that player comes into sight (joining, or after being out of sight - more than 150 blocks away for 5 seconds).
+- Self test: `!nametag <player>`; `FAIL` lines of the self-test helpers (`!pvp`, `!respawn`, `!nametag`) now count in the failure total.
+
+### New for mod developers: settings of other mods in the configuration window
+
+- `BccApi.RegisterSettingsSection(modName, key, title, file, target, save[, info])` (API version 3): another mod adds its own section to `/bcconfig`, shown as "<title> (<mod>)" after BCC's own sections. Its settings object's public fields are edited like BCC's (tick boxes, drop-downs, text fields, `key=value` lists), a `[Description]` on a field is shown below it. Same permission as BCC's own configuration; a mod whose section throws can't break the window.
+- Used by Pytonia Starter-Kit 1.1.1 ("Starter kit (Pytonia Starter-Kit)").
+
+### Changed: all files in the world's `modconfigs/` folder
+- Every config and data file of Better Colony Commands is now in `gamedata/savegames/<world>/modconfigs/` instead of loose in the world folder - one folder for the configs of all mods (Better Modern Weapons uses it too), so the world folder stays tidy. The folder is created at the first start. Files of the game itself (`permissiongroups.json`, `permissionusers.json`, `worldconfig.json`) and the `.bak` copies Better Colony Commands makes of them stay where the game expects them.
+- **One-time automatic move** at the first start with 1.3.0, before anything is read (the first access to a file path triggers it - also for the audio registration that runs before the world is loaded): `antigrief-config.json`, `announcements.json`, `banned-players-log.json`, `blacklistedwords.json`, `chatcolors.json`, `jail-config.json`, `jail-log.json`, `playeractivity.json`, `roleplay-banned.json`, `travelpaths.json`, `war-permissions-to-restore.json`, `bcc-audio.json`, `bcc-economy.json`, `bcc-homes.json`, `bcc-moderation-log.json`, `bcc-permissiongroups-backup.json`, `bcc-playersettings.json`, `bcc-roletests.json`, `bcc-settings.json`, `bcc-selftest.txt` / `.done.txt` / `-result.txt` - each also with `.bak` and `.tmp` - and the folders `bcc-audio/` and `bcc-permission-backups/`. The server log lists every moved file.
+- **Afterwards only `modconfigs/` has the files**: an old file whose content is already in `modconfigs/` (copied over earlier) is removed from the world folder. **Nothing is overwritten**: a file in `modconfigs/` with other content wins; the old one from the world folder is kept in `modconfigs/migrated-old/` (as `name-2.json`, `name-3.json`, ... if that name is taken) and a warning names both. Folders are merged file by file the same way. A file that can't be moved is copied and the original is removed as soon as the copy is verified to be byte-identical (if removing fails, the next start removes it); if even copying fails the file is used from the world folder for that run (warning in the log).
+- Later starts find nothing to move (log: `config and data files are in .../modconfigs/`).
+- Audio tracks: the `.ogg` files are now in `modconfigs/bcc-audio/` (the folder is moved with them; the clip paths sent to the game changed accordingly).
+- Pytonia Automation's `pytonia-automation.json` (time based roles, homes import, economy sync) is used from `modconfigs/` as soon as that mod keeps it there, otherwise from the world folder as before.
+- **Other mods that read Better Colony Commands' files** must look in `modconfigs/` first and then in the world folder - e.g. `playeractivity.json` for Pytonia Automation's time based roles.
+- Going back to 1.2.0 or older: move the files from `modconfigs/` back into the world folder first - older versions don't look there and would start with defaults.
+- `/bcconfig` shows the folder on the overview and the full file name (`modconfigs/...`) on each section; README, `announcements.example.json`, `/audio` and help texts updated.
+- Self test: `bcc-selftest.txt` goes into `modconfigs/` (one put into the world folder is moved there at start); new section *File locations* - what this start moved, nothing of the mod left in the world folder, game files untouched, and the move itself on a test folder (move, `.bak`, never overwrite, `migrated-old/` with a free name, folder merge, second run moves nothing).
+
 ## 1.2.0
 
 ### New: audio sources
